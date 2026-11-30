@@ -203,15 +203,15 @@ class Settings(BaseSettings):
     # rationale (fast model for classify/rewrite/verify, strong model to
     # write the answer the user reads).
     customs_chat_fast_model: str = Field(
-        default="llama-3.1-8b-instant",
+        default="openai/gpt-oss-20b",
         validation_alias="CUSTOMS_CHAT_FAST_MODEL",
     )
     customs_chat_strong_model: str = Field(
-        default="llama-3.3-70b-versatile",
+        default="openai/gpt-oss-120b",
         validation_alias="CUSTOMS_CHAT_STRONG_MODEL",
     )
     customs_chat_max_completion_tokens: int = Field(
-        default=800,
+        default=1200,
         ge=128,
         le=4096,
         validation_alias="CUSTOMS_CHAT_MAX_COMPLETION_TOKENS",

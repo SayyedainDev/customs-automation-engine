@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import yaml
+from pytest import MonkeyPatch
 
+from app.core.config import Settings, get_settings
 from app.core.database import normalize_database_url
 from app.services.customs_audit.checkpointer import _normalize_psycopg_dsn
+from app.services.customs_chat import groq_support
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -86,3 +90,56 @@ def test_render_blueprint_and_slim_docker_configuration() -> None:
     assert "synthetic_factory" not in ignore_lines
     assert "!synthetic_factory/clean_cotton_tshirts/**" in ignore_lines
     assert "!synthetic_factory/error_quantity_mismatch/**" in ignore_lines
+
+
+def test_customs_chat_groq_model_defaults_and_reasoning_options(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    settings = Settings(_env_file=None)
+    assert settings.customs_chat_fast_model == "openai/gpt-oss-20b"
+    assert settings.customs_chat_strong_model == "openai/gpt-oss-120b"
+    assert settings.customs_chat_max_completion_tokens >= 1200
+
+    recorded_calls: list[dict[str, object]] = []
+
+    class _FakeCompletions:
+        def create(self, **kwargs: object) -> SimpleNamespace:
+            recorded_calls.append(dict(kwargs))
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content='{"ok": true}'))]
+            )
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=_FakeCompletions())
+    )
+
+    payload = groq_support.call_json(
+        fake_client,  # type: ignore[arg-type]
+        model="openai/gpt-oss-20b",
+        system_prompt="sys",
+        user_prompt="usr",
+        max_completion_tokens=120,
+        temperature=0.0,
+    )
+    assert payload == {"ok": True}
+    assert recorded_calls[0]["max_completion_tokens"] == 600
+    assert recorded_calls[0]["reasoning_effort"] == "low"
+
+    groq_support.call_json(
+        fake_client,  # type: ignore[arg-type]
+        model="custom-non-reasoning-model",
+        system_prompt="sys",
+        user_prompt="usr",
+        max_completion_tokens=120,
+        temperature=0.0,
+    )
+    assert recorded_calls[1]["max_completion_tokens"] == 120
+    assert "reasoning_effort" not in recorded_calls[1]
+
+    monkeypatch.setenv("GROQ_API_KEY", "  gsk_trimmed_key_123 \n")
+    get_settings.cache_clear()
+    try:
+        client = groq_support.get_groq_client()
+        assert client.api_key == "gsk_trimmed_key_123"
+    finally:
+        get_settings.cache_clear()

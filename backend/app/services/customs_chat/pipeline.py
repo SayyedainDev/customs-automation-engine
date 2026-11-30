@@ -19,6 +19,7 @@ why that distinction matters).
 from __future__ import annotations
 
 from collections.abc import Callable
+import logging
 import time
 from uuid import UUID, uuid4
 
@@ -49,6 +50,8 @@ from app.services.customs_chat.knowledge import tariff_lookup as tariff_lookup_m
 from app.services.customs_chat.memory import history
 from app.services.customs_chat.telemetry import log_guard_violation, log_stage
 from app.services.customs_chat.understanding import rewriter
+
+logger = logging.getLogger(__name__)
 
 MAX_GENERATION_ATTEMPTS = 3
 
@@ -450,6 +453,7 @@ def answer_customs_question(
             )
         except (StructuredExtractionConfigurationError, StructuredExtractionProviderError) as exc:
             log_stage("pipeline.generation", error=str(exc)[:200])
+            logger.warning("customs_chat.pipeline.generation provider failure: %s", str(exc)[:300])
             provider_unavailable = True
             draft = None
             break
