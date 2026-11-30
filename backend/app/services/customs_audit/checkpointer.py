@@ -11,11 +11,16 @@ from __future__ import annotations
 import re
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from app.core.config import get_settings
 
-_PG_DRIVER_PREFIX = re.compile(r"^postgresql\+[a-z0-9_]+://", re.IGNORECASE)
+_PG_DRIVER_PREFIX = re.compile(r"^postgres(?:ql)?(?:\+[a-z0-9_]+)?://", re.IGNORECASE)
+
+
+def _normalize_psycopg_dsn(database_url: str) -> str:
+    """Convert SQLAlchemy or cloud postgres URLs into a ``postgresql://`` DSN for psycopg."""
+    return _PG_DRIVER_PREFIX.sub("postgresql://", (database_url or "").strip(), count=1)
 
 
 def _sqlite_saver(path: str) -> Any:
@@ -46,22 +51,42 @@ def build_checkpointer() -> Any:
         from langgraph.checkpoint.postgres import PostgresSaver
         from psycopg.rows import dict_row
 
-        # The saver owns this connection through the cached graph/service
-        # lifetime. A temporary ``from_conn_string`` context would close as
-        # soon as the factory returned and make the first graph call fail.
-        dsn = _PG_DRIVER_PREFIX.sub("postgresql://", settings.database_url)
-        connection = psycopg.connect(
-            dsn,
-            autocommit=True,
-            prepare_threshold=0,
-            row_factory=dict_row,
+        dsn = _normalize_psycopg_dsn(settings.database_url)
+        try:
+            from psycopg_pool import ConnectionPool  # type: ignore[import-not-found]
+        except ImportError:
+            connection = psycopg.connect(
+                dsn,
+                autocommit=True,
+                prepare_threshold=0,
+                row_factory=dict_row,
+            )
+            try:
+                saver = PostgresSaver(connection)
+                saver.setup()
+                return saver
+            except Exception:
+                connection.close()
+                raise
+
+        pool = ConnectionPool(
+            conninfo=dsn,
+            min_size=1,
+            max_size=5,
+            kwargs={
+                "autocommit": True,
+                "prepare_threshold": 0,
+                "row_factory": dict_row,
+            },
+            check=ConnectionPool.check_connection,
+            open=True,
         )
         try:
-            saver = PostgresSaver(connection)
+            saver = PostgresSaver(cast(Any, pool))
             saver.setup()
             return saver
         except Exception:
-            connection.close()
+            pool.close()
             raise
 
     if backend == "memory":
