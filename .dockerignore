@@ -56,4 +56,14 @@ regulatory_data/**
 !regulatory_data/raw/tdap/
 !regulatory_data/raw/tdap/export_document_guides/
 !regulatory_data/raw/tdap/export_document_guides/**
+!regulatory_data/raw/psw/single_declaration_import/
+!regulatory_data/raw/psw/single_declaration_import/**
+!regulatory_data/raw/fbr/export_facilitation_scheme/
+!regulatory_data/raw/fbr/export_facilitation_scheme/efs_rules_2021_updated_2026_06_17.pdf
+!regulatory_data/raw/fbr/vehicles/
+!regulatory_data/raw/fbr/vehicles/fbr_import_of_vehicles_brochure_2020.pdf
+!regulatory_data/raw/fbr/mobile_dirbs/
+!regulatory_data/raw/fbr/mobile_dirbs/cgo_01_2024_mobile_devices_dirbs.pdf
+!regulatory_data/raw/fbr/fifth_schedule/
+!regulatory_data/raw/fbr/fifth_schedule/fifth_schedule_customs_act_2026_27.pdf
 regulatory_data/**/*.orig

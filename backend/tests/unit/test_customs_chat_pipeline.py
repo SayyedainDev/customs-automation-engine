@@ -461,3 +461,46 @@ def test_checklist_tool_emits_stage_before_explanation_generation(_isolated_engi
     assert timeline.index("stage:checklist_tool") < timeline.index("explain_called")
     assert timeline.index("explain_called") < timeline.index("stage:output_guard")
     assert result.stages[-2:] == ("checklist_tool", "output_guard")
+
+
+def test_product_name_duty_question_triggers_tariff_lookup_and_strips_gptoss_citations(
+    _isolated_engine, monkeypatch
+):
+    from app.services.assistant.plain_language import strip_evidence_references
+
+    _disable_llm_extras(monkeypatch)
+    db = _session(_isolated_engine)
+    db.add(
+        TariffLine(
+            hs_code="84713010",
+            description="- - Laptop computers, notebooks whether or not incorporating multi media kit",
+            chapter="84",
+            heading="8471",
+            customs_duty_pct=0.0,
+            tariff_year="FY2025-26",
+            source_page=233,
+            needs_review=False,
+        )
+    )
+    db.commit()
+
+    raw_reply = (
+        "Laptops fall under HS code 84713010 with 0% Customs Duty, while standard "
+        "import taxes bring the illustrative landed tax rate to 30.21% 【1†L1-L3】."
+    )
+    assert "【" not in strip_evidence_references(raw_reply)
+
+    fake = FakeGroqClient(answer_text=raw_reply)
+    result = answer_customs_question(
+        db,
+        message="How much duty do I pay on importing a laptop?",
+        client=fake,
+    )
+    assert result.tariff_lookup is not None
+    assert result.tariff_lookup.hs_code == "84713010"
+    assert result.mode == "GROUNDED"
+    assert result.evidence_band == "STRONG"
+    assert "tariff_lookup" in result.stages
+    assert "hybrid_retrieval" in result.stages
+    assert "【" not in result.answer
+    assert "84713010" in result.answer

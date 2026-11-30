@@ -58,15 +58,16 @@ router = APIRouter(prefix="/api/v1/customs-chat", tags=["Customs Assistant"])
 #: on /coverage so a user can discover the corpus's limits from one page
 #: rather than one refusal at a time.
 _KNOWN_GAPS = [
-    "Import Policy Order 2022 (imports are not yet covered as a dedicated policy source)",
+    "Import Policy Order 2022 (imports are not yet covered by a dedicated commercial-policy source)",
     "Full Pakistan Customs Tariff as retrievable narrative text (only textile chapters "
-    "50-63 are chunked for retrieval; the full tariff is separately available as an "
-    "exact HS-code lookup, not narrative text, once tariff_lines is loaded)",
-    "Baggage Rules and passenger/vehicle-import allowances",
-    "Customs Valuation Rules and Valuation Rulings",
-    "Courier and postal import rules",
-    "Sales tax and income tax at the import stage",
-    "Duty drawback and Export Facilitation Scheme SROs (on disk, not yet indexed)",
+    "50-63 and Fifth Schedule concessions are chunked for retrieval; all 7,636 FY2025-26 "
+    "tariff lines across Chapters 1-99 are searchable via structured HS-code or product-name lookup)",
+    "Baggage Rules SRO 666(I)/2006 (FBR's official Baggage brochure is image-only without OCR text)",
+    "Customs Valuation Rules and individual Valuation Rulings",
+    "Courier and postal import rules (SRO 1360(I)/2010)",
+    "Sales tax and income tax schedules at the import stage (standard baseline rates are "
+    "illustrative only; confirm exact SRO exemptions with FBR)",
+    "Textile duty drawback SROs (on disk under raw/fbr/export_sros, not yet indexed)",
 ]
 
 

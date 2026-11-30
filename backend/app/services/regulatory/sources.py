@@ -100,6 +100,125 @@ def discover_sources() -> list[RegulatorySource]:
             currency_status="current",
         ),
         RegulatorySource(
+            key="sro_561_2023_epo_amendment",
+            kind="text_file",
+            path=REG
+            / "processed/commerce/export_policy/validated_text/"
+            "sro_561_i_2023_amendment_to_export_policy_order_2022_validated.txt",
+            source_document="SRO 561(I)/2023 — amendment to Export Policy Order, 2022",
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="export_policy_amendment",
+            validation_status="partially_verified",
+            source_url="https://www.commerce.gov.pk/sros/",
+            sro_number="561(I)/2023",
+            default_pct_codes=[],
+            issue_date=date(2023, 5, 15),
+            source_kind="official_regulation",
+            currency_status="current",
+        ),
+        RegulatorySource(
+            key="sro_1087_2023_epo_amendment",
+            kind="text_file",
+            path=REG
+            / "processed/commerce/export_policy/validated_text/"
+            "sro_1087_i_2023_amendment_to_export_policy_order_2022_validated.txt",
+            source_document="SRO 1087(I)/2023 — amendment to Export Policy Order, 2022",
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="export_policy_amendment",
+            validation_status="verified",
+            source_url="https://www.commerce.gov.pk/sros/",
+            sro_number="1087(I)/2023",
+            default_pct_codes=[],
+            issue_date=date(2023, 8, 18),
+            source_kind="official_regulation",
+            currency_status="current",
+        ),
+        RegulatorySource(
+            key="sro_629_2024_epo_amendment",
+            kind="text_file",
+            path=REG
+            / "processed/commerce/export_policy/validated_text/"
+            "sro_629_i_2024_amendment_to_export_policy_order_2022_validated.txt",
+            source_document="SRO 629(I)/2024 — amendment to Export Policy Order, 2022",
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="export_policy_amendment",
+            validation_status="partially_verified",
+            source_url="https://www.commerce.gov.pk/sros/",
+            sro_number="629(I)/2024",
+            default_pct_codes=[],
+            issue_date=date(2024, 4, 30),
+            source_kind="official_regulation",
+            currency_status="current",
+        ),
+        RegulatorySource(
+            key="sro_1021_2024_epo_amendment",
+            kind="text_file",
+            path=REG
+            / "processed/commerce/export_policy/validated_text/"
+            "sro_1021_i_2024_amendment_to_export_policy_order_2022_validated.txt",
+            source_document="SRO 1021(I)/2024 — amendment to Export Policy Order, 2022",
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="export_policy_amendment",
+            validation_status="verified",
+            source_url="https://www.commerce.gov.pk/sros/",
+            sro_number="1021(I)/2024",
+            default_pct_codes=[],
+            issue_date=date(2024, 7, 11),
+            source_kind="official_regulation",
+            currency_status="current",
+        ),
+        RegulatorySource(
+            key="sro_705_2025_epo_amendment",
+            kind="text_file",
+            path=REG
+            / "processed/commerce/export_policy/validated_text/"
+            "sro_705_i_2025_amendment_to_export_policy_order_2022_validated.txt",
+            source_document="SRO 705(I)/2025 — amendment to Export Policy Order, 2022",
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="export_policy_amendment",
+            validation_status="partially_verified",
+            source_url="https://www.commerce.gov.pk/sros/",
+            sro_number="705(I)/2025",
+            default_pct_codes=[],
+            issue_date=date(2025, 4, 18),
+            source_kind="official_regulation",
+            currency_status="current",
+        ),
+        RegulatorySource(
+            key="sro_1727_2025_epo_amendment",
+            kind="text_file",
+            path=REG
+            / "processed/commerce/export_policy/validated_text/"
+            "sro_1727_i_2025_amendment_to_export_policy_order_2022_validated.txt",
+            source_document="SRO 1727(I)/2025 — amendment to Export Policy Order, 2022",
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="export_policy_amendment",
+            validation_status="verified",
+            source_url="https://www.commerce.gov.pk/sros/",
+            sro_number="1727(I)/2025",
+            default_pct_codes=[],
+            issue_date=date(2025, 9, 8),
+            source_kind="official_regulation",
+            currency_status="current",
+        ),
+        RegulatorySource(
+            key="sro_1902_2025_epo_amendment",
+            kind="text_file",
+            path=REG
+            / "processed/commerce/export_policy/validated_text/"
+            "sro_1902_i_2025_amendment_to_export_policy_order_2022_validated.txt",
+            source_document="SRO 1902(I)/2025 — amendment to Export Policy Order, 2022",
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="export_policy_amendment",
+            validation_status="partially_verified",
+            source_url="https://www.commerce.gov.pk/sros/",
+            sro_number="1902(I)/2025",
+            default_pct_codes=[],
+            issue_date=date(2025, 10, 2),
+            source_kind="official_regulation",
+            currency_status="current",
+        ),
+        RegulatorySource(
             key="epo_2022_base_order",
             kind="pdf_pages",
             path=REG
@@ -299,6 +418,112 @@ def discover_sources() -> list[RegulatorySource]:
             currency_status="current",
             restrict_to_textile_pages=False,
             page_range=(131, 164),
+        ),
+        RegulatorySource(
+            key="psw_single_declaration_imports_manual",
+            kind="pdf_pages",
+            path=REG
+            / "raw/psw/single_declaration_import/"
+            "psw_user_manual_single_declaration_imports.pdf",
+            source_document="PSW User Manual - Single Declaration (Imports)",
+            issuing_authority="Pakistan Single Window",
+            document_type="psw_user_manual",
+            validation_status="partially_verified",
+            source_url="https://www.psw.gov.pk/media//Innovations/SD-Imports_sldr.pdf",
+            default_pct_codes=[],
+            issue_date=date(2022, 8, 17),
+            source_kind="official_manual",
+            currency_status="current",
+            restrict_to_textile_pages=False,
+        ),
+        RegulatorySource(
+            key="fbr_export_facilitation_scheme_2021",
+            kind="pdf_pages",
+            path=REG
+            / "raw/fbr/export_facilitation_scheme/"
+            "efs_rules_2021_updated_2026_06_17.pdf",
+            source_document=(
+                "Export Facilitation Scheme Rules 2021 - SRO 957(I)/2021 "
+                "(updated 17 June 2026)"
+            ),
+            issuing_authority="Government of Pakistan, Federal Board of Revenue",
+            document_type="sro",
+            validation_status="partially_verified",
+            source_url=(
+                "https://download1.fbr.gov.pk/Docs/"
+                "20266171464838384UpdatedEFSRules-2021Ason17.06.2026.pdf"
+            ),
+            sro_number="957(I)/2021",
+            default_pct_codes=[],
+            issue_date=date(2021, 7, 30),
+            source_kind="official_regulation",
+            currency_status="current",
+            restrict_to_textile_pages=False,
+        ),
+        RegulatorySource(
+            key="fbr_import_of_vehicles_brochure",
+            kind="pdf_pages",
+            path=REG
+            / "raw/fbr/vehicles/"
+            "fbr_import_of_vehicles_brochure_2020.pdf",
+            source_document="FBR Import of Vehicles — Taxpayer's Facilitation Guide",
+            issuing_authority="Government of Pakistan, Federal Board of Revenue",
+            document_type="customs_manual",
+            validation_status="partially_verified",
+            source_url=(
+                "https://download1.fbr.gov.pk/Docs/"
+                "20206311682712Brochure-Vehcilesprocedure_Updated-02.06.2020_.pdf"
+            ),
+            default_pct_codes=[],
+            issue_date=date(2020, 6, 2),
+            source_kind="official_manual",
+            currency_status="current",
+            restrict_to_textile_pages=False,
+        ),
+        RegulatorySource(
+            key="fbr_mobile_devices_dirbs_cgo_01_2024",
+            kind="pdf_pages",
+            path=REG
+            / "raw/fbr/mobile_dirbs/"
+            "cgo_01_2024_mobile_devices_dirbs.pdf",
+            source_document=(
+                "FBR Customs General Order No. 01 of 2024 — Regularization of "
+                "Unregistered Mobile Devices (DIRBS)"
+            ),
+            issuing_authority="Government of Pakistan, Federal Board of Revenue",
+            document_type="procedure",
+            validation_status="partially_verified",
+            source_url=(
+                "https://download1.fbr.gov.pk/Docs/"
+                "20243221135610629CGO-01-2024.pdf"
+            ),
+            default_pct_codes=[],
+            issue_date=date(2024, 3, 21),
+            source_kind="official_procedure",
+            currency_status="current",
+            restrict_to_textile_pages=False,
+        ),
+        RegulatorySource(
+            key="fbr_fifth_schedule_2026_27",
+            kind="pdf_pages",
+            path=REG
+            / "raw/fbr/fifth_schedule/"
+            "fifth_schedule_customs_act_2026_27.pdf",
+            source_document=(
+                "Fifth Schedule to the Customs Act, 1969 (updated 30 June 2026)"
+            ),
+            issuing_authority="Government of Pakistan, Federal Board of Revenue",
+            document_type="tariff_schedule",
+            validation_status="partially_verified",
+            source_url=(
+                "https://download1.fbr.gov.pk/Docs/"
+                "2026825118858478FifthSchedule2026-27.pdf"
+            ),
+            default_pct_codes=[],
+            issue_date=date(2026, 6, 30),
+            source_kind="official_tariff",
+            currency_status="current",
+            restrict_to_textile_pages=False,
         ),
     ]
 

@@ -91,6 +91,7 @@ You will be given either SOURCES or NO SOURCES.
 - Name the document when it helps ("the Customs Act says..."). Never refer to
   a source by its position or number - never "source 1", "the first passage".
   The reader does not see the list.
+- Never output bracketed citation markers such as [1] or 【1†L1-L5】.
 
 ## B. WITHOUT SOURCES - general answer
 

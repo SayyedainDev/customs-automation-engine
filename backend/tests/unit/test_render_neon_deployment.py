@@ -143,3 +143,29 @@ def test_customs_chat_groq_model_defaults_and_reasoning_options(
         assert client.api_key == "gsk_trimmed_key_123"
     finally:
         get_settings.cache_clear()
+
+
+def test_expanded_official_customs_sources_exist_and_are_packaged_for_docker() -> None:
+    from app.services.regulatory.sources import discover_sources
+
+    sources = discover_sources()
+    assert len(sources) >= 22
+
+    expected_pdfs = (
+        "regulatory_data/raw/psw/single_declaration_import/psw_user_manual_single_declaration_imports.pdf",
+        "regulatory_data/raw/fbr/export_facilitation_scheme/efs_rules_2021_updated_2026_06_17.pdf",
+        "regulatory_data/raw/fbr/vehicles/fbr_import_of_vehicles_brochure_2020.pdf",
+        "regulatory_data/raw/fbr/mobile_dirbs/cgo_01_2024_mobile_devices_dirbs.pdf",
+        "regulatory_data/raw/fbr/fifth_schedule/fifth_schedule_customs_act_2026_27.pdf",
+    )
+    ignore_text = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8")
+    dockerfile_render = (REPO_ROOT / "backend" / "Dockerfile.render").read_text(
+        encoding="utf-8"
+    )
+    for rel_path in expected_pdfs:
+        assert (REPO_ROOT / rel_path).is_file(), f"Missing PDF: {rel_path}"
+        assert f"!{rel_path}" in ignore_text or "!regulatory_data/raw/psw/single_declaration_import/**" in ignore_text
+        assert rel_path in dockerfile_render
+
+    for source in sources:
+        assert source.path.exists(), f"Missing regulatory source: {source.path}"

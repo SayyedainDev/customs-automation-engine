@@ -78,3 +78,8 @@ regulatory_data/raw/**/*.pdf
 !regulatory_data/raw/fbr/customs_act/customs_act_1969_updated_2025.pdf
 !regulatory_data/raw/fbr/customs_rules/customs_rules_2001_sro_450_i_2001_updated_2025_08_31.pdf
 !regulatory_data/raw/fbr/pct/pakistan_customs_tariff_fy_2025_26.pdf
+!regulatory_data/raw/psw/single_declaration_import/psw_user_manual_single_declaration_imports.pdf
+!regulatory_data/raw/fbr/export_facilitation_scheme/efs_rules_2021_updated_2026_06_17.pdf
+!regulatory_data/raw/fbr/vehicles/fbr_import_of_vehicles_brochure_2020.pdf
+!regulatory_data/raw/fbr/mobile_dirbs/cgo_01_2024_mobile_devices_dirbs.pdf
+!regulatory_data/raw/fbr/fifth_schedule/fifth_schedule_customs_act_2026_27.pdf

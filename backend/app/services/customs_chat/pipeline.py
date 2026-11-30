@@ -365,12 +365,25 @@ def answer_customs_question(
     # or "narrow it down") rather than falling through to generic retrieval,
     # which would otherwise search for a bare number and likely find nothing.
     tariff_call: TariffLookupResult | None = None
+    product_tariff_match = False
     detected_code = understood.entities.get("hs_code") or tariff_lookup_mod.extract_hs_code(
         understood.standalone_question
     )
     if detected_code:
         emit_stage("tariff_lookup")
         tariff_call = tariff_lookup_mod.lookup_tariff(db, detected_code)
+    elif tariff_lookup_mod.is_tariff_or_duty_question(
+        understood.standalone_question, scope_intent=scope_verdict.intent
+    ):
+        product_match = tariff_lookup_mod.search_tariff_by_product(
+            db,
+            understood.standalone_question,
+            product_hint=understood.entities.get("product"),
+        )
+        if product_match is not None:
+            emit_stage("tariff_lookup")
+            tariff_call = product_match
+            product_tariff_match = True
 
     if tariff_call is not None:
         emit_stage("tariff_lookup")
@@ -386,12 +399,29 @@ def answer_customs_question(
             excerpt=fact_block,
             url=None,
         )
-        evidence = Evidence(
-            passages=(fact_block,),
-            band="STRONG" if strong_match else "WEAK",
-            top_relevance=1.0 if strong_match else 0.3,
-            citations=(tariff_citation,),
-        )
+        if product_tariff_match:
+            emit_stage("hybrid_retrieval")
+            rag_evidence = retriever.retrieve_evidence(
+                db,
+                search_queries=understood.search_queries,
+                pct_code=tariff_call.hs_code,
+                destination_country=understood.entities.get("country"),
+                top_k=min(3, settings.customs_chat_top_k),
+            )
+            evidence = Evidence(
+                passages=(fact_block, *rag_evidence.passages),
+                band="STRONG" if strong_match else (rag_evidence.band if rag_evidence.band != "NONE" else "WEAK"),
+                top_relevance=1.0 if strong_match else max(0.3, rag_evidence.top_relevance),
+                citations=(tariff_citation, *rag_evidence.citations),
+                degraded_mode=rag_evidence.degraded_mode,
+            )
+        else:
+            evidence = Evidence(
+                passages=(fact_block,),
+                band="STRONG" if strong_match else "WEAK",
+                top_relevance=1.0 if strong_match else 0.3,
+                citations=(tariff_citation,),
+            )
     else:
         # --- Retrieval + evidence banding -----------------------------------
         emit_stage("hybrid_retrieval")

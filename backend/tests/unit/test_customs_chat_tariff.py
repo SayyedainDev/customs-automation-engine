@@ -166,3 +166,52 @@ def test_prefix_search_returns_candidates(tariff_engine):
     assert result.matched is True
     assert result.exact is False
     assert len(result.candidates) == 2
+
+
+def test_product_name_search_matches_laptop_and_includes_tax_breakdown(tariff_engine):
+    db = _session(tariff_engine)
+    db.add_all(
+        [
+            TariffLine(
+                hs_code="84733090",
+                description="Parts and accessories of laptop computers",
+                chapter="84",
+                heading="8473",
+                customs_duty_pct=5.0,
+                tariff_year="FY2025-26",
+                source_page=234,
+                needs_review=False,
+            ),
+            TariffLine(
+                hs_code="84713010",
+                description="- - Laptop computers, notebooks whether or not incorporating multi media kit",
+                chapter="84",
+                heading="8471",
+                customs_duty_pct=0.0,
+                tariff_year="FY2025-26",
+                source_page=233,
+                needs_review=False,
+            ),
+        ]
+    )
+    db.commit()
+
+    result = tariff_lookup.search_tariff_by_product(
+        db, "How much duty do I pay on importing a laptop?"
+    )
+    assert result is not None
+    assert result.matched is True
+    assert result.hs_code == "84713010"
+    assert result.customs_duty_pct == 0.0
+    assert result.cascading_tax_breakdown is not None
+    assert result.cascading_tax_breakdown["effective_rate_pct"] == "30.21"
+    prompt_text = tariff_lookup.describe_for_prompt(result)
+    assert "84713010" in prompt_text
+    assert "Sales Tax 18.00%" in prompt_text
+    assert "30.21%" in prompt_text
+
+    plural = tariff_lookup.search_tariff_by_product(db, "duty on laptops")
+    assert plural is not None
+    assert plural.hs_code == "84713010"
+
+    assert tariff_lookup.search_tariff_by_product(db, "zxqnonexistentitem") is None

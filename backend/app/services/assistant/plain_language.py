@@ -178,6 +178,8 @@ _EVIDENCE_MARKER_PHRASE = re.compile(
 
 #: Any remaining bare marker, including one wrapped in markdown emphasis.
 _EVIDENCE_MARKER = re.compile(r"(?:\*\*)?\[\d+\](?:\*\*)?")
+#: OpenAI GPT-OSS style internal citation tokens (e.g. ``【2†L358-L363】``).
+_LENTICULAR_CITATION = re.compile(r"\s*【[^】]{1,80}】")
 
 #: The same defect without the brackets. Stripping "[1]" only moved the model
 #: on to "the first source" - still a pointer into a numbered list the reader
@@ -201,6 +203,7 @@ def strip_evidence_references(text: str) -> str:
         return ""
     cleaned = _EVIDENCE_MARKER_PHRASE.sub(" the indexed sources", text)
     cleaned = _EVIDENCE_MARKER.sub("", cleaned)
+    cleaned = _LENTICULAR_CITATION.sub("", cleaned)
     cleaned = _ORDINAL_SOURCE_REFERENCE.sub("the indexed sources", cleaned)
     # The substitutions can leave doubled or orphaned spaces mid-line.
     # Newlines are preserved - paragraph breaks carry meaning in these answers.
