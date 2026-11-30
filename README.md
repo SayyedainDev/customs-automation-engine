@@ -1,7 +1,7 @@
 # CACE — Customs & Automated Compliance Engine
 
 [![CI](https://github.com/SayyedainDev/customs-automation-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/SayyedainDev/customs-automation-engine/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-1%2C495_passing-brightgreen)](.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/Tests-1%2C498_passing-brightgreen)](.github/workflows/ci.yml)
 [![Typecheck](https://img.shields.io/badge/mypy-0_errors_(195_files)-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
@@ -21,7 +21,7 @@ Pakistan textile exporters routinely face shipment holds from cross-document qua
 
 | Dimension | Measured Result | Evidence |
 | --- | --- | --- |
-| **Automated Verification** | **1,495 passed**, 0 failed (1,489 backend/Spec Tree `pytest` + 6 `vitest` UI tests) | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **Automated Verification** | **1,498 passed**, 0 failed (1,492 backend/Spec Tree `pytest` + 6 `vitest` UI tests) | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
 | **Static Quality Gates** | **0 `mypy` errors** across 195 Python files; `ruff` clean; strict `tsc --noEmit && vite build` | [`pyproject.toml`](pyproject.toml) |
 | **Hybrid Extraction Efficiency** | **96.9%** (`31/32`) digital PDFs resolved locally at **0 tokens** (`0.004s` median); **87.8% token reduction** vs LLM-only (`7,187 → 874`) with **0** HTTP 429 failures | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) |
 | **Authoritative AI Safety** | Non-LLM compliance verdicts, Unicode NFKC/zero-width prompt-injection guards, SRO citation validation, immutable audit revisions, SHA-256 hash-chained audit ledger | [`SECURITY.md`](SECURITY.md), [`spx/15-authoritative-safety.pdr.md`](spx/15-authoritative-safety.pdr.md) |
@@ -178,6 +178,14 @@ cd backend && uvicorn app.main:app --reload
 npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
+
+### Option C — Free Cloud Deploy (Render Free Tier + Neon PostgreSQL)
+
+The repository includes a Render Blueprint ([`render.yaml`](render.yaml)) and a memory-slim Docker build ([`backend/Dockerfile.render`](backend/Dockerfile.render)) that omits PyTorch weights so the API + UI container runs cleanly inside Render's 512 MB Free tier while connecting to Neon's 1 GB Free PostgreSQL:
+
+1. Create a free PostgreSQL database on [Neon](https://neon.com) and copy its connection string.
+2. In Render, choose **New → Blueprint**, select this repository, paste `CUSTOMS_DATABASE_URL` (and optionally `GROQ_API_KEY`), and deploy.
+3. On startup, the container automatically runs `init_db`, `apply_migrations`, and `bootstrap_runtime_data` against Neon before launching Uvicorn on `${PORT}`.
 
 ### 60-Second API Try-It
 

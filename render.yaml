@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: cace-customs-engine
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: CUSTOMS_DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CUSTOMS_SERVE_FRONTEND
+        value: "true"
+      - key: CUSTOMS_ENABLE_DEMO_SAMPLES
+        value: "true"
+      - key: REGULATORY_ENABLE_REAL_MODELS
+        value: "false"
+      - key: LANGGRAPH_CHECKPOINT_BACKEND
+        value: "postgres"
+      - key: EXTRACTION_MODE
+        value: "hybrid"
