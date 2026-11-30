@@ -207,7 +207,7 @@ def test_product_name_search_matches_laptop_and_includes_tax_breakdown(tariff_en
     assert result.cascading_tax_breakdown["effective_rate_pct"] == "30.21"
     prompt_text = tariff_lookup.describe_for_prompt(result)
     assert "84713010" in prompt_text
-    assert "Sales Tax 18.00%" in prompt_text
+    assert "Sales Tax 18%" in prompt_text
     assert "30.21%" in prompt_text
 
     plural = tariff_lookup.search_tariff_by_product(db, "duty on laptops")

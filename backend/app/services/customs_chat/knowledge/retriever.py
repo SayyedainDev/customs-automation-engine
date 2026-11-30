@@ -35,6 +35,8 @@ from app.services.regulatory.source_kinds import (
 _NO_GATE = 0.0
 #: How many reranked candidates each query variant contributes before fusion.
 _CANDIDATES_PER_QUERY = 15
+#: Per-passage prompt budget so 6 citations stay well inside Groq Free Tier TPM.
+_MAX_PROMPT_EXCERPT_CHARS = 2200
 
 
 @dataclass
@@ -80,7 +82,8 @@ def format_citation_for_prompt(citation: Citation, index: int) -> str:
     tags = citation.kind_label
     if citation.currency_status and citation.currency_status != "current":
         tags += f", {citation.currency_status}"
-    return f"[{index}] {header} ({tags})\n{citation.excerpt.strip()}"
+    excerpt = citation.excerpt.strip()[:_MAX_PROMPT_EXCERPT_CHARS]
+    return f"[{index}] {header} ({tags})\n{excerpt}"
 
 
 def retrieve_evidence(

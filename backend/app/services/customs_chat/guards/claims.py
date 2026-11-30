@@ -17,6 +17,7 @@ docs/CUSTOMS_CHATBOT_ARCHITECTURE.md section 10.4. Two independent checks:
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 import re
 
 _FORBIDDEN_CLAIM_PATTERNS: tuple[tuple[str, str], ...] = (
@@ -116,6 +117,16 @@ def _digits_only(text: str) -> str:
     return re.sub(r"\D", "", text)
 
 
+def _percent_value(text: str) -> Decimal | None:
+    match = re.match(r"^\s*(\d+(?:\.\d+)?)", text or "")
+    if not match:
+        return None
+    try:
+        return Decimal(match.group(1)).normalize()
+    except InvalidOperation:
+        return None
+
+
 def _claim_in_evidence(claim: str, evidence_norm: str) -> bool:
     claim_norm = " ".join(claim.split())
     if not claim_norm:
@@ -147,9 +158,16 @@ def ungrounded_numbers(answer: str, evidence_text: str) -> list[str]:
         _digits_only(match.group(0))
         for match in _TARIFF_CODE.finditer(evidence_text)
     }
+    evidence_percents = {
+        val
+        for match in _PERCENT.finditer(evidence_text)
+        if (val := _percent_value(match.group(0))) is not None
+    }
     ungrounded: list[str] = []
     for claim in extract_numeric_claims(answer):
         if _claim_in_evidence(claim, evidence_norm):
+            continue
+        if _PERCENT.fullmatch(claim) and _percent_value(claim) in evidence_percents:
             continue
         claim_digits = _digits_only(claim)
         if _TARIFF_CODE.fullmatch(claim) and len(claim_digits) == 8 and claim_digits in evidence_tariff_codes:

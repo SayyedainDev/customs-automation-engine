@@ -108,3 +108,11 @@ def test_ungrounded_numbers_only_flags_numbers_absent_from_evidence():
     ungrounded = claims.ungrounded_numbers(answer, evidence)
     assert any("5%" in item or "5 %" in item for item in ungrounded)
     assert not any(item == "17%" and "17%" not in evidence for item in ungrounded)
+
+
+def test_grounded_mode_matches_decimal_equivalent_percentages() -> None:
+    evidence = "Sales Tax 18.00%, Additional Customs Duty 2.00%, AIT 5.50%."
+    clean = "You pay 18% Sales Tax, 2 percent Additional Customs Duty, and 5.5% AIT."
+    assert claims.ungrounded_numbers(clean, evidence) == []
+    bad = "You pay 19% Sales Tax."
+    assert claims.ungrounded_numbers(bad, evidence) == ["19%"]

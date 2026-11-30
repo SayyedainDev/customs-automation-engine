@@ -341,11 +341,11 @@ def describe_for_prompt(result: TariffLookupResult) -> str:
             parts.append(
                 "Illustrative standard import taxes (baseline statutory rates before "
                 "any product-specific exemptions or SROs): "
-                f"Additional Customs Duty {b['additional_customs_duty_pct']}%, "
-                f"Sales Tax {b['sales_tax_pct']}%, "
-                f"Value Addition Tax {b['value_addition_tax_pct']}%, "
-                f"Advance Income Tax {b['advance_income_tax_pct']}% "
-                f"(combined effective landed tax rate {b['effective_rate_pct']}%)."
+                f"Additional Customs Duty {float(b['additional_customs_duty_pct']):g}%, "
+                f"Sales Tax {float(b['sales_tax_pct']):g}%, "
+                f"Value Addition Tax {float(b['value_addition_tax_pct']):g}%, "
+                f"Advance Income Tax {float(b['advance_income_tax_pct']):g}% "
+                f"(combined effective landed tax rate {float(b['effective_rate_pct']):g}%)."
             )
         if result.candidates:
             parts.append("Other matching entries: " + "; ".join(result.candidates) + ".")

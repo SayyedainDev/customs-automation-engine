@@ -25,6 +25,7 @@ from __future__ import annotations
 from groq import Groq
 
 from app.core.config import get_settings
+from app.core.exceptions import StructuredExtractionRateLimitedError
 from app.services.assistant.plain_language import strip_evidence_references
 from app.services.customs_chat import groq_support
 from app.services.customs_chat.contracts import DraftAnswer, Evidence, Ring, UnderstoodQuery
@@ -55,13 +56,27 @@ def generate_answer(
         numbered_passages=numbered_passages,
         evidence_band=evidence.band,
     )
-    text = groq_support.call_text(
-        groq_client,
-        model=settings.customs_chat_strong_model,
-        system_prompt=ANSWER_SYSTEM_PROMPT_V1,
-        user_prompt=user_prompt,
-        max_completion_tokens=settings.customs_chat_max_completion_tokens,
-        temperature=settings.customs_chat_temperature,
-    )
+    used_model = settings.customs_chat_strong_model
+    try:
+        text = groq_support.call_text(
+            groq_client,
+            model=used_model,
+            system_prompt=ANSWER_SYSTEM_PROMPT_V1,
+            user_prompt=user_prompt,
+            max_completion_tokens=settings.customs_chat_max_completion_tokens,
+            temperature=settings.customs_chat_temperature,
+        )
+    except StructuredExtractionRateLimitedError:
+        if settings.customs_chat_fast_model == used_model:
+            raise
+        used_model = settings.customs_chat_fast_model
+        text = groq_support.call_text(
+            groq_client,
+            model=used_model,
+            system_prompt=ANSWER_SYSTEM_PROMPT_V1,
+            user_prompt=user_prompt,
+            max_completion_tokens=settings.customs_chat_max_completion_tokens,
+            temperature=settings.customs_chat_temperature,
+        )
     cleaned_text = strip_evidence_references(text.strip()).strip()
-    return DraftAnswer(text=cleaned_text, mode=mode, model=settings.customs_chat_strong_model)
+    return DraftAnswer(text=cleaned_text, mode=mode, model=used_model)

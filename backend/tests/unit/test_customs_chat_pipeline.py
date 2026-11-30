@@ -504,3 +504,54 @@ def test_product_name_duty_question_triggers_tariff_lookup_and_strips_gptoss_cit
     assert "hybrid_retrieval" in result.stages
     assert "【" not in result.answer
     assert "84713010" in result.answer
+
+
+def test_rate_limited_strong_model_falls_back_to_fast_model(
+    _isolated_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.exceptions import StructuredExtractionRateLimitedError
+
+    _disable_llm_extras(monkeypatch)
+    db = _session(_isolated_engine)
+    db.add(
+        TariffLine(
+            hs_code="84713010",
+            description="- - Laptop computers, notebooks whether or not incorporating multi media kit",
+            chapter="84",
+            heading="8471",
+            customs_duty_pct=0.0,
+            tariff_year="FY2025-26",
+            source_page=233,
+            needs_review=False,
+        )
+    )
+    db.commit()
+
+    class _RateLimitedStrongClient(FakeGroqClient):
+        def create(self, *, model, temperature, max_completion_tokens, messages, response_format=None, **_ignored):
+            if not response_format and model == get_settings().customs_chat_strong_model:
+                err = Exception("429 Too Many Requests")
+                err.status_code = 429  # type: ignore[attr-defined]
+                raise err
+            if not response_format:
+                return _Response(
+                    "Laptops under HS code 8471.3010 have 0% Customs Duty and 18% Sales Tax."
+                )
+            return super().create(
+                model=model,
+                temperature=temperature,
+                max_completion_tokens=max_completion_tokens,
+                messages=messages,
+                response_format=response_format,
+            )
+
+    assert StructuredExtractionRateLimitedError is not None
+    result = answer_customs_question(
+        db,
+        message="How much duty do I pay on importing a laptop?",
+        client=_RateLimitedStrongClient(),
+    )
+    assert result.mode == "GROUNDED"
+    assert result.model == get_settings().customs_chat_fast_model
+    assert "8471.3010" in result.answer
+    assert "18%" in result.answer
