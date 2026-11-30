@@ -1,7 +1,11 @@
 .git
 .gitignore
 README.md
-synthetic_factory
+synthetic_factory/**
+!synthetic_factory/clean_cotton_tshirts/
+!synthetic_factory/clean_cotton_tshirts/**
+!synthetic_factory/error_quantity_mismatch/
+!synthetic_factory/error_quantity_mismatch/**
 
 backend/.env
 backend/.venv

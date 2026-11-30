@@ -80,3 +80,9 @@ def test_render_blueprint_and_slim_docker_configuration() -> None:
     assert "synthetic_factory/clean_cotton_tshirts" in dockerfile
     assert "synthetic_factory/error_quantity_mismatch" in dockerfile
     assert "python -m scripts.bootstrap_runtime_data" in dockerfile
+
+    ignore_lines = (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "synthetic_factory/**" in ignore_lines
+    assert "synthetic_factory" not in ignore_lines
+    assert "!synthetic_factory/clean_cotton_tshirts/**" in ignore_lines
+    assert "!synthetic_factory/error_quantity_mismatch/**" in ignore_lines
