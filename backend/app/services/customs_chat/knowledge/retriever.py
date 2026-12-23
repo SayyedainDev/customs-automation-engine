@@ -20,9 +20,10 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.services.assistant.product_resolver import resolve_product
 from app.services.customs_chat.contracts import Citation, Evidence
 from app.services.customs_chat.knowledge.banding import band_for_relevance
-from app.services.regulatory.retrieval import ScoredEvidence, search_regulatory_evidence
+from app.services.regulatory.retrieval import ScoredEvidence, search_regulatory_evidence, tokenize
 from app.services.regulatory.source_kinds import (
     is_official,
     referenced_official_source,
@@ -34,15 +35,60 @@ from app.services.regulatory.source_kinds import (
 #: never fires here - see the module docstring.
 _NO_GATE = 0.0
 #: How many reranked candidates each query variant contributes before fusion.
-_CANDIDATES_PER_QUERY = 15
+_CANDIDATES_PER_QUERY = 30
 #: Per-passage prompt budget so 6 citations stay well inside Groq Free Tier TPM.
 _MAX_PROMPT_EXCERPT_CHARS = 2200
+_VARIANT_RRF_K = 20
+
+_QUESTION_STOPWORDS = frozenset(
+    {
+        "a", "about", "an", "and", "any", "are", "as", "at", "be", "been",
+        "both", "by", "can", "compare", "could", "did", "do", "does", "for",
+        "from", "get", "give", "happen", "happens", "has", "have", "how",
+        "i", "if", "in", "into", "is", "it", "its", "many", "may", "me",
+        "might", "much", "must", "my", "no", "not", "of", "on", "only", "or",
+        "our", "should", "so", "some", "such", "tell", "than", "that", "the",
+        "their", "them", "then", "there", "these", "they", "this", "those",
+        "to", "under", "us", "versus", "vs", "was", "we", "were", "what",
+        "when", "where", "which", "who", "whom", "why", "will", "with",
+        "within", "without", "would", "you", "your",
+    }
+)
 
 
 @dataclass
 class _Fused:
     evidence: ScoredEvidence
     key: str
+    anchor_relevance: float = 0.0
+    fusion_score: float = 0.0
+    from_anchor_query: bool = False
+
+
+def _anchor_content_relevance(anchor_tokens: set[str], evidence: ScoredEvidence) -> float:
+    """Measure overlap against the user's substantive question terms so a
+    generic 2-word rewritten sub-query ('goods declaration') cannot outrank
+    passages matching the full question."""
+    if not anchor_tokens:
+        return evidence.lexical_relevance_score
+    chunk = evidence.chunk
+    parent = evidence.parent
+    searchable = " ".join(
+        part
+        for part in (
+            parent.text if parent and parent.text else chunk.text,
+            chunk.source_document,
+            chunk.document_type,
+            chunk.sro_number,
+            chunk.section,
+        )
+        if part
+    )
+    doc_tokens = set(tokenize(searchable))
+    overlap = len(anchor_tokens & doc_tokens) / len(anchor_tokens)
+    sro_bonus = 0.35 if any(t.startswith("sro") and t in doc_tokens for t in anchor_tokens) else 0.0
+    pct_bonus = 0.35 if any(t.startswith("pct") and t in doc_tokens for t in anchor_tokens) else 0.0
+    return overlap + sro_bonus + pct_bonus
 
 
 def _reference(chunk) -> str | None:  # type: ignore[no-untyped-def]
@@ -90,6 +136,7 @@ def retrieve_evidence(
     db: Session,
     *,
     search_queries: tuple[str, ...],
+    standalone_question: str | None = None,
     pct_code: str | None = None,
     destination_country: str | None = None,
     top_k: int | None = None,
@@ -101,55 +148,107 @@ def retrieve_evidence(
     resolved_tau_high = tau_high if tau_high is not None else settings.customs_chat_tau_high
     resolved_tau_low = tau_low if tau_low is not None else settings.customs_chat_tau_low
 
+    ordered_queries: list[str] = []
+    seen_q: set[str] = set()
+    for candidate_q in (standalone_question, *(search_queries or ())):
+        cleaned_q = (candidate_q or "").strip()
+        if cleaned_q and cleaned_q.casefold() not in seen_q:
+            seen_q.add(cleaned_q.casefold())
+            ordered_queries.append(cleaned_q)
+
+    if not ordered_queries:
+        return Evidence(passages=(), band="NONE", top_relevance=0.0, citations=(), degraded_mode=False)
+
+    anchor_query = ordered_queries[0]
+    raw_anchor_tokens = set(tokenize(anchor_query))
+    anchor_content_tokens = {t for t in raw_anchor_tokens if t not in _QUESTION_STOPWORDS} or raw_anchor_tokens
+
+    resolved_pct = pct_code
+    if not resolved_pct:
+        product_res = resolve_product(anchor_query)
+        if product_res is not None and product_res.is_resolved and product_res.pct_code:
+            resolved_pct = product_res.pct_code
+
     fused: dict[str, _Fused] = {}
     degraded = False
-    pct_scopes: tuple[str | None, ...] = (pct_code, None) if pct_code else (None,)
-    for query in search_queries or ():
-        if not query.strip():
-            continue
+    pct_scopes: tuple[str | None, ...] = (resolved_pct, None) if resolved_pct else (None,)
+    for q_idx, query in enumerate(ordered_queries):
+        is_anchor = q_idx == 0
+        query_weight = 1.35 if is_anchor else 1.0
         for active_pct in pct_scopes:
+            scope_weight = 1.15 if active_pct is not None else 1.0
             output = search_regulatory_evidence(
                 db,
                 query=query,
                 pct_code=active_pct,
                 destination_country=destination_country,
-                top_k=resolved_top_k,
+                top_k=max(resolved_top_k * 2, 12),
                 rerank_top_n=_CANDIDATES_PER_QUERY,
                 min_relevance=_NO_GATE,
             )
             degraded = degraded or output.degraded_mode
-            for item in output.results:
+            for rank_idx, item in enumerate(output.results, start=1):
                 key = item.parent.chunk_id
+                rrf_contrib = (query_weight * scope_weight) / (_VARIANT_RRF_K + rank_idx)
+                anchor_rel = _anchor_content_relevance(anchor_content_tokens, item)
+                effective_rel = max(
+                    anchor_rel,
+                    item.lexical_relevance_score if is_anchor else min(item.lexical_relevance_score, anchor_rel + 0.15),
+                )
+                if active_pct is not None and item.chunk.pct_codes and active_pct in item.chunk.pct_codes:
+                    if anchor_rel >= resolved_tau_low:
+                        effective_rel = max(effective_rel, anchor_rel + 0.35)
+                updated_item = ScoredEvidence(
+                    chunk=item.chunk,
+                    parent=item.parent,
+                    bm25_score=item.bm25_score,
+                    bm25_rank=item.bm25_rank,
+                    dense_score=item.dense_score,
+                    dense_rank=item.dense_rank,
+                    rrf_score=item.rrf_score,
+                    rrf_rank=item.rrf_rank,
+                    cross_encoder_score=item.cross_encoder_score,
+                    cross_encoder_rank=item.cross_encoder_rank,
+                    lexical_relevance_score=round(effective_rel, 6),
+                )
                 existing = fused.get(key)
-                if existing is None or (
-                    item.lexical_relevance_score,
-                    item.cross_encoder_score,
-                ) > (
-                    existing.evidence.lexical_relevance_score,
-                    existing.evidence.cross_encoder_score,
-                ):
-                    fused[key] = _Fused(evidence=item, key=key)
+                if existing is None:
+                    fused[key] = _Fused(
+                        evidence=updated_item,
+                        key=key,
+                        anchor_relevance=anchor_rel,
+                        fusion_score=rrf_contrib,
+                        from_anchor_query=is_anchor,
+                    )
+                else:
+                    existing.fusion_score += rrf_contrib
+                    existing.anchor_relevance = max(existing.anchor_relevance, anchor_rel)
+                    if is_anchor and not existing.from_anchor_query:
+                        existing.evidence = updated_item
+                        existing.from_anchor_query = True
+                    elif updated_item.lexical_relevance_score > existing.evidence.lexical_relevance_score:
+                        existing.evidence = updated_item
 
     ordered = sorted(
         fused.values(),
-        key=lambda f: (f.evidence.lexical_relevance_score, f.evidence.cross_encoder_score),
+        key=lambda f: (
+            1 if f.evidence.lexical_relevance_score >= resolved_tau_low else 0,
+            round(f.fusion_score, 4),
+            f.evidence.lexical_relevance_score,
+            f.evidence.cross_encoder_score,
+        ),
         reverse=True,
     )[:resolved_top_k]
 
     if not ordered:
         return Evidence(passages=(), band="NONE", top_relevance=0.0, citations=(), degraded_mode=degraded)
 
-    top_relevance = ordered[0].evidence.lexical_relevance_score
+    top_relevance = max(f.evidence.lexical_relevance_score for f in ordered)
     band = band_for_relevance(top_relevance, tau_high=resolved_tau_high, tau_low=resolved_tau_low)
 
     if band == "NONE":
-        # Deliberately discarded rather than shown to the model: passing
-        # near-zero-relevance passages as "sources" is how a Ring 2 answer
-        # accidentally cites something that does not actually support it.
         return Evidence(passages=(), band="NONE", top_relevance=top_relevance, citations=(), degraded_mode=degraded)
 
-    # Filter out trailing near-zero noise passages that slipped in because
-    # search_regulatory_evidence was called with min_relevance=0.0.
     relevant = [
         f for f in ordered if f.evidence.lexical_relevance_score >= resolved_tau_low
     ] or ordered[:1]

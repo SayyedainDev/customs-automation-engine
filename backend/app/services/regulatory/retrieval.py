@@ -170,9 +170,12 @@ def _query_source_intent(query: str) -> str | None:
         "export policy order" in lowered
         or bool(_SRO.search(query))
         or re.search(r"\bappendix[- ]?[a-j]\b", lowered)
-        or re.search(
-            r"\b(raw cotton|cotton).{0,80}\b(schedule|restriction|deposit|sbp|state bank|letter of credit|180\s*days|phytosanitary)\b",
-            lowered,
+        or (
+            re.search(r"\b(raw cotton|cotton)\b", lowered)
+            and re.search(
+                r"\b(schedule|restriction|deposit|sbp|state bank|letter of credit|180\s*days|six\s*months|forfeit\w*|phytosanitary)\b",
+                lowered,
+            )
         )
     ):
         return "export_policy"
@@ -605,6 +608,20 @@ def _persistent_candidates(
                     dense_scores[cid] = float(similarities[index_by_id[cid]])
 
     ordered = list(lexical_scores) + [c for c in dense_scores if c not in lexical_scores]
+    query_sros = set(_special_tokens(query))
+    query_sros = {tok for tok in query_sros if tok.startswith("sro")}
+    if query_sros:
+        sro_rows = db.execute(
+            select(RegulatoryChunk.chunk_id, RegulatoryChunk.sro_number).where(
+                RegulatoryChunk.is_parent.is_(False),
+                RegulatoryChunk.sro_number.is_not(None),
+            )
+        ).all()
+        seen = set(ordered)
+        for cid, sro_val in sro_rows:
+            if cid not in seen and sro_val and (set(_special_tokens(sro_val)) & query_sros):
+                ordered.append(cid)
+                seen.add(cid)
     return ordered, lexical_scores, dense_scores
 
 
@@ -746,11 +763,23 @@ def search_regulatory_evidence(
         )
         if not children:
             return output("evidence_not_found", [])
-        bm25 = BM25([tokenize(c.text) for c in children])
+        bm25 = BM25(
+            [
+                tokenize(
+                    " ".join(
+                        part
+                        for part in (c.text, c.source_document, c.sro_number, c.section)
+                        if part
+                    )
+                )
+                for c in children
+            ]
+        )
         bm25_scores = bm25.scores(tokenize(augmented_query))
         dense_scores = _dense_scores(db, children, query_vector, embedder)
 
     query_tokens = tokenize(augmented_query)
+    query_sro_tokens = {tok for tok in query_tokens if tok.startswith("sro")}
     bm25_ranks = _rank_map(bm25_scores)
     dense_ranks = _rank_map(dense_scores)
     rrf_values = [
@@ -762,6 +791,16 @@ def search_regulatory_evidence(
     candidate_indexes = sorted(
         range(len(children)), key=lambda i: rrf_values[i], reverse=True
     )[:rerank_top_n]
+    if query_sro_tokens:
+        seen_idx = set(candidate_indexes)
+        for idx, child in enumerate(children):
+            if (
+                idx not in seen_idx
+                and child.sro_number
+                and (query_sro_tokens & set(_special_tokens(child.sro_number)))
+            ):
+                candidate_indexes.append(idx)
+                seen_idx.add(idx)
 
     # Cross-encoder reranking (real model or labelled fallback) for ordering.
     candidate_texts = [children[i].text for i in candidate_indexes]

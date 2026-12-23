@@ -404,6 +404,7 @@ def answer_customs_question(
             rag_evidence = retriever.retrieve_evidence(
                 db,
                 search_queries=understood.search_queries,
+                standalone_question=understood.standalone_question,
                 pct_code=tariff_call.hs_code,
                 destination_country=understood.entities.get("country"),
                 top_k=min(3, settings.customs_chat_top_k),
@@ -428,6 +429,7 @@ def answer_customs_question(
         evidence = retriever.retrieve_evidence(
             db,
             search_queries=understood.search_queries,
+            standalone_question=understood.standalone_question,
             pct_code=understood.entities.get("hs_code"),
             destination_country=understood.entities.get("country"),
             top_k=settings.customs_chat_top_k,

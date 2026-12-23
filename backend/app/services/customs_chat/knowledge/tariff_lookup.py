@@ -134,8 +134,16 @@ _PHRASE_SYNONYMS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+_POLICY_OR_CONCESSION_RE = re.compile(
+    r"\b(concession|exemption|temporary\s+registration|compared\s+to|versus|\bvs\.?\b)\b",
+    re.IGNORECASE,
+)
+
+
 def is_tariff_or_duty_question(text: str, *, scope_intent: str | None = None) -> bool:
     """True when the question asks for a product's duty rate, tax, or HS code."""
+    if _POLICY_OR_CONCESSION_RE.search(text or "") and not extract_hs_code(text or ""):
+        return False
     return scope_intent == "tariff_lookup" or bool(_DUTY_QUESTION_RE.search(text or ""))
 
 
@@ -176,7 +184,12 @@ def _product_rank_key(
     starts_with = 1 if any(_whole_word_token_matches(tok, clean_desc[: len(tok) + 3]) and clean_desc.startswith(tok) for tok in tokens) else 0
     in_first_clause = 1 if any(_whole_word_token_matches(tok, clean_desc.split(" - ")[0][:60]) for tok in tokens) else 0
     is_parts = 1 if (
-        "parts" in clean_desc or clean_desc.startswith("for ")
+        "parts" in clean_desc
+        or clean_desc.startswith("for ")
+        or "used on " in clean_desc
+        or "used in " in clean_desc
+        or "used for " in clean_desc
+        or "of a kind used" in clean_desc
     ) else 0
     needs_review_penalty = 0 if (not row.needs_review and row.customs_duty_pct is not None) else 1
     return (
