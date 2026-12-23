@@ -56,27 +56,35 @@ def generate_answer(
         numbered_passages=numbered_passages,
         evidence_band=evidence.band,
     )
-    used_model = settings.customs_chat_strong_model
-    try:
-        text = groq_support.call_text(
-            groq_client,
-            model=used_model,
-            system_prompt=ANSWER_SYSTEM_PROMPT_V1,
-            user_prompt=user_prompt,
-            max_completion_tokens=settings.customs_chat_max_completion_tokens,
-            temperature=settings.customs_chat_temperature,
-        )
-    except StructuredExtractionRateLimitedError:
-        if settings.customs_chat_fast_model == used_model:
-            raise
-        used_model = settings.customs_chat_fast_model
-        text = groq_support.call_text(
-            groq_client,
-            model=used_model,
-            system_prompt=ANSWER_SYSTEM_PROMPT_V1,
-            user_prompt=user_prompt,
-            max_completion_tokens=settings.customs_chat_max_completion_tokens,
-            temperature=settings.customs_chat_temperature,
-        )
+    candidate_models: list[str] = []
+    for candidate in (
+        settings.customs_chat_strong_model,
+        settings.customs_chat_fast_model,
+        settings.customs_chat_fallback_model,
+    ):
+        cleaned = (candidate or "").strip()
+        if cleaned and cleaned not in candidate_models:
+            candidate_models.append(cleaned)
+
+    last_rate_limit: StructuredExtractionRateLimitedError | None = None
+    text = ""
+    used_model = candidate_models[0] if candidate_models else settings.customs_chat_strong_model
+    for candidate_model in candidate_models:
+        used_model = candidate_model
+        try:
+            text = groq_support.call_text(
+                groq_client,
+                model=used_model,
+                system_prompt=ANSWER_SYSTEM_PROMPT_V1,
+                user_prompt=user_prompt,
+                max_completion_tokens=settings.customs_chat_max_completion_tokens,
+                temperature=settings.customs_chat_temperature,
+            )
+            last_rate_limit = None
+            break
+        except StructuredExtractionRateLimitedError as exc:
+            last_rate_limit = exc
+    if last_rate_limit is not None:
+        raise last_rate_limit
     cleaned_text = strip_evidence_references(text.strip()).strip()
     return DraftAnswer(text=cleaned_text, mode=mode, model=used_model)

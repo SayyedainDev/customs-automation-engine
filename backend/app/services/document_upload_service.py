@@ -1,7 +1,8 @@
+import asyncio
 from io import BytesIO
 from pathlib import Path
 import re
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zipfile import BadZipFile, ZipFile, is_zipfile
 
 from fastapi import HTTPException, UploadFile, status
@@ -22,8 +23,22 @@ REQUIRED_DOCX_FILES = {
 }
 
 settings = get_settings()
-UPLOAD_DIRECTORY = settings.upload_dir
-MAX_FILE_SIZE = settings.max_upload_size_bytes
+_INITIAL_UPLOAD_DIRECTORY = settings.upload_dir
+_INITIAL_MAX_FILE_SIZE = settings.max_upload_size_bytes
+UPLOAD_DIRECTORY = _INITIAL_UPLOAD_DIRECTORY
+MAX_FILE_SIZE = _INITIAL_MAX_FILE_SIZE
+
+
+def _effective_upload_directory() -> Path:
+    if UPLOAD_DIRECTORY != _INITIAL_UPLOAD_DIRECTORY:
+        return UPLOAD_DIRECTORY
+    return get_settings().upload_dir
+
+
+def _effective_max_file_size() -> int:
+    if MAX_FILE_SIZE != _INITIAL_MAX_FILE_SIZE:
+        return MAX_FILE_SIZE
+    return get_settings().max_upload_size_bytes
 
 
 def validate_file_content(file_extension: str, file_content: bytes) -> None:
@@ -80,10 +95,38 @@ async def _read_bounded_upload(file: UploadFile, max_bytes: int) -> bytes:
         if total > max_bytes:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                detail=f"The uploaded file is larger than {settings.max_upload_size_mb} MB.",
+                detail=f"The uploaded file is larger than {get_settings().max_upload_size_mb} MB.",
             )
         chunks.append(chunk)
     return b"".join(chunks)
+
+
+def _validate_and_write_upload(
+    *,
+    file_extension: str,
+    file_content: bytes,
+    upload_dir: Path,
+    document_id: UUID,
+) -> tuple[str, Path]:
+    validate_file_content(file_extension, file_content)
+    try:
+        upload_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The server could not create the upload directory.",
+        ) from exc
+
+    stored_filename = f"{document_id}{file_extension}"
+    stored_path = upload_dir / stored_filename
+    try:
+        stored_path.write_bytes(file_content)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The server could not save the uploaded file.",
+        ) from exc
+    return stored_filename, stored_path
 
 
 async def process_document_upload(
@@ -119,34 +162,22 @@ async def process_document_upload(
                 detail=f"The uploaded {file_extension} file has an unsupported MIME type.",
             )
 
-        file_content = await _read_bounded_upload(file, MAX_FILE_SIZE)
+        file_content = await _read_bounded_upload(file, _effective_max_file_size())
         if not file_content:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="The uploaded file is empty.",
             )
 
-        validate_file_content(file_extension, file_content)
-
-        try:
-            UPLOAD_DIRECTORY.mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="The server could not create the upload directory.",
-            ) from exc
-
         document_id = uuid4()
-        stored_filename = f"{document_id}{file_extension}"
-        stored_path = UPLOAD_DIRECTORY / stored_filename
-
-        try:
-            stored_path.write_bytes(file_content)
-        except OSError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="The server could not save the uploaded file.",
-            ) from exc
+        upload_dir = _effective_upload_directory()
+        stored_filename, stored_path = await asyncio.to_thread(
+            _validate_and_write_upload,
+            file_extension=file_extension,
+            file_content=file_content,
+            upload_dir=upload_dir,
+            document_id=document_id,
+        )
 
         upload_record = DocumentUploadRecord(
             id=document_id,

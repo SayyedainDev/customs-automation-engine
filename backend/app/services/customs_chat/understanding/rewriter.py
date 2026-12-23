@@ -25,6 +25,7 @@ from typing import Any
 from groq import Groq
 
 from app.core.config import get_settings
+from app.core.exceptions import StructuredExtractionRateLimitedError
 from app.services.customs_chat import groq_support
 from app.services.customs_chat.contracts import UnderstoodQuery
 from app.services.customs_chat.generation.prompts import (
@@ -119,14 +120,28 @@ def rewrite_query(
     try:
         settings = get_settings()
         groq_client = client or groq_support.get_groq_client()
-        payload = groq_support.call_json(
-            groq_client,
-            model=settings.customs_chat_fast_model,
-            system_prompt=QUERY_REWRITER_SYSTEM_PROMPT_V1,
-            user_prompt=build_query_rewriter_user_prompt(question=question, history=history),
-            max_completion_tokens=300,
-            temperature=0.0,
-        )
+        user_prompt = build_query_rewriter_user_prompt(question=question, history=history)
+        try:
+            payload = groq_support.call_json(
+                groq_client,
+                model=settings.customs_chat_fast_model,
+                system_prompt=QUERY_REWRITER_SYSTEM_PROMPT_V1,
+                user_prompt=user_prompt,
+                max_completion_tokens=240,
+                temperature=0.0,
+            )
+        except StructuredExtractionRateLimitedError:
+            fallback_model = (settings.customs_chat_fallback_model or "").strip()
+            if not fallback_model or fallback_model == settings.customs_chat_fast_model:
+                raise
+            payload = groq_support.call_json(
+                groq_client,
+                model=fallback_model,
+                system_prompt=QUERY_REWRITER_SYSTEM_PROMPT_V1,
+                user_prompt=user_prompt,
+                max_completion_tokens=240,
+                temperature=0.0,
+            )
     except Exception as exc:  # noqa: BLE001 - any Groq failure falls back to deterministic rewrite
         log_stage("query_rewriter", error=str(exc)[:200])
         return _fallback_rewrite(question, history=history)

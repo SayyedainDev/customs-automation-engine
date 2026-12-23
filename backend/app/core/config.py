@@ -7,6 +7,9 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+_BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
 class Settings(BaseSettings):
     app_name: str = "Enterprise Customs Automation Engine"
     # The Docker image enables this after building the Vite application. It is
@@ -210,6 +213,10 @@ class Settings(BaseSettings):
         default="openai/gpt-oss-120b",
         validation_alias="CUSTOMS_CHAT_STRONG_MODEL",
     )
+    customs_chat_fallback_model: str = Field(
+        default="qwen/qwen3.8-27b",
+        validation_alias="CUSTOMS_CHAT_FALLBACK_MODEL",
+    )
     customs_chat_max_completion_tokens: int = Field(
         default=1200,
         ge=128,
@@ -279,7 +286,7 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(_BACKEND_ENV_FILE), ".env"),
         env_prefix="CUSTOMS_",
         extra="ignore",
     )

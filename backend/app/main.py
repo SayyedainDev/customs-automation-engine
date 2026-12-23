@@ -1,4 +1,5 @@
 from pathlib import Path
+import logging
 import re
 import time
 from uuid import uuid4
@@ -18,10 +19,12 @@ from app.api.routes import shipment_search
 from app.api.routes import structured_extraction
 from app.api.routes import assistant
 from app.core.config import get_settings
-from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import InterfaceError, OperationalError
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -34,6 +37,23 @@ app = FastAPI(
     ),
     version="1.0.0",
 )
+
+
+@app.exception_handler(OperationalError)
+@app.exception_handler(InterfaceError)
+async def handle_database_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    logger.error(
+        "Database unavailable during %s %s (%s)",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "detail": "The database is temporarily unavailable. Please try again shortly."
+        },
+    )
 
 
 _SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")

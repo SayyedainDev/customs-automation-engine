@@ -174,16 +174,22 @@ def _stream_live_turn(
     db: Session, payload: ChatMessageRequest
 ) -> Generator[str, None, None]:
     event_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
+    bind = db.get_bind()
 
     def run_pipeline() -> None:
         try:
-            turn_result = answer_customs_question(
-                db,
-                message=payload.message,
-                conversation_id=payload.conversation_id,
-                shipment_id=payload.shipment_id,
-                on_stage=lambda stage: event_queue.put(("stage", stage)),
-            )
+            with Session(
+                bind=bind,
+                autoflush=False,
+                expire_on_commit=False,
+            ) as worker_db:
+                turn_result = answer_customs_question(
+                    worker_db,
+                    message=payload.message,
+                    conversation_id=payload.conversation_id,
+                    shipment_id=payload.shipment_id,
+                    on_stage=lambda stage: event_queue.put(("stage", stage)),
+                )
             event_queue.put(("result", turn_result))
         except BaseException as exc:  # noqa: BLE001 - forwarded to SSE stream consumer
             event_queue.put(("error", exc))

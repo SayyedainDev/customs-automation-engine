@@ -32,7 +32,11 @@ def get_engine() -> Engine:
         )
     normalized_url = normalize_database_url(database_url)
     if normalized_url.lower().startswith("sqlite"):
-        return create_engine(normalized_url, pool_pre_ping=True)
+        return create_engine(
+            normalized_url,
+            pool_pre_ping=True,
+            connect_args={"check_same_thread": False},
+        )
     # Recycle pooled connections before Neon's 5-minute scale-to-zero timeout.
     return create_engine(normalized_url, pool_pre_ping=True, pool_recycle=240)
 

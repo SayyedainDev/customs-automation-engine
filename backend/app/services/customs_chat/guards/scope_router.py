@@ -25,6 +25,7 @@ import unicodedata
 from groq import Groq
 
 from app.core.config import get_settings
+from app.core.exceptions import StructuredExtractionRateLimitedError
 from app.services.customs_chat import groq_support
 from app.services.customs_chat.contracts import ScopeIntent, ScopeVerdict
 from app.services.customs_chat.generation.prompts import (
@@ -154,14 +155,28 @@ def deterministic_scope(question: str) -> ScopeVerdict | None:
 
 def _classify_with_llm(question: str, client: Groq) -> ScopeVerdict:
     settings = get_settings()
-    payload = groq_support.call_json(
-        client,
-        model=settings.customs_chat_fast_model,
-        system_prompt=SCOPE_CLASSIFIER_SYSTEM_PROMPT_V1,
-        user_prompt=build_scope_classifier_user_prompt(question),
-        max_completion_tokens=120,
-        temperature=0.0,
-    )
+    user_prompt = build_scope_classifier_user_prompt(question)
+    try:
+        payload = groq_support.call_json(
+            client,
+            model=settings.customs_chat_fast_model,
+            system_prompt=SCOPE_CLASSIFIER_SYSTEM_PROMPT_V1,
+            user_prompt=user_prompt,
+            max_completion_tokens=120,
+            temperature=0.0,
+        )
+    except StructuredExtractionRateLimitedError:
+        fallback_model = (settings.customs_chat_fallback_model or "").strip()
+        if not fallback_model or fallback_model == settings.customs_chat_fast_model:
+            raise
+        payload = groq_support.call_json(
+            client,
+            model=fallback_model,
+            system_prompt=SCOPE_CLASSIFIER_SYSTEM_PROMPT_V1,
+            user_prompt=user_prompt,
+            max_completion_tokens=120,
+            temperature=0.0,
+        )
     intent = payload.get("intent")
     if intent not in (
         "customs_knowledge",

@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Ring = Literal["GROUNDED", "GENERAL", "OUT_OF_SCOPE", "REFUSAL"]
 EvidenceBand = Literal["STRONG", "WEAK", "NONE", "not_applicable"]
@@ -24,6 +24,11 @@ class ChatMessageRequest(BaseModel):
     conversation_id: UUID | None = None
     shipment_id: UUID | None = None
     stream: bool = True
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _strip_message_whitespace(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
 
 class SourceSchema(BaseModel):
