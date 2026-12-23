@@ -1,0 +1,163 @@
+{
+  "version": "1.0",
+  "description": "Golden RAG evaluation set built from indexed Pakistan customs documents (5 direct, 3 paraphrase, 3 two-turn conversations).",
+  "single_turn": [
+    {
+      "id": "D1",
+      "category": "direct",
+      "question": "Within how many days of arrival must travelers register mobile devices brought in accompanied baggage in DIRBS?",
+      "expected_document": "FBR Customs General Order No. 01 of 2024 — Regularization of Unregistered Mobile Devices (DIRBS)",
+      "expected_reference": "page 3",
+      "expected_fact_groups": [
+        ["60", "sixty"]
+      ]
+    },
+    {
+      "id": "D2",
+      "category": "direct",
+      "question": "What percentage security deposit with the State Bank of Pakistan is required under SRO 2486(I)/2025?",
+      "expected_document": "SRO 2486(I)/2025 — amendment to Export Policy Order, 2022",
+      "expected_reference": "SRO 2486(I)/2025",
+      "expected_fact_groups": [
+        ["1%", "1 %", "1 percent", "one percent", "one per cent"]
+      ]
+    },
+    {
+      "id": "D3",
+      "category": "direct",
+      "question": "What is the maximum age of cars and other vehicles imported under the Transfer of Residence Scheme?",
+      "expected_document": "FBR Import of Vehicles — Taxpayer's Facilitation Guide",
+      "expected_reference": "page 4",
+      "expected_fact_groups": [
+        ["3", "three"],
+        ["5", "five"]
+      ]
+    },
+    {
+      "id": "D4",
+      "category": "direct",
+      "question": "How many mobile devices can an individual passenger register within a year in DIRBS according to PTA policy?",
+      "expected_document": "FBR Customs General Order No. 01 of 2024 — Regularization of Unregistered Mobile Devices (DIRBS)",
+      "expected_reference": "page 6",
+      "expected_fact_groups": [
+        ["5", "five"]
+      ]
+    },
+    {
+      "id": "D5",
+      "category": "direct",
+      "question": "What percentage of new raw materials can EFS users acquire without prior approval from the Regulatory Collector or IOCO?",
+      "expected_document": "Export Facilitation Scheme Rules 2021 - SRO 957(I)/2021 (updated 17 June 2026)",
+      "expected_reference": "page 10",
+      "expected_fact_groups": [
+        ["10%", "10 %", "10 percent", "ten percent", "ten per cent"]
+      ]
+    },
+    {
+      "id": "P1",
+      "category": "paraphrase",
+      "question": "Compare the minimum days I must live abroad to bring a car under Personal Baggage versus Transfer of Residence.",
+      "expected_document": "FBR Import of Vehicles — Taxpayer's Facilitation Guide",
+      "expected_reference": "page 4",
+      "expected_fact_groups": [
+        ["180"],
+        ["700"]
+      ]
+    },
+    {
+      "id": "P2",
+      "category": "paraphrase",
+      "question": "What happens to my bank deposit if I export only half of my contracted raw cotton within six months?",
+      "expected_document": "SRO 2486(I)/2025 — amendment to Export Policy Order, 2022",
+      "expected_reference": "SRO 2486(I)/2025",
+      "expected_fact_groups": [
+        ["forfeit", "forfeited", "forfeiture"],
+        ["proportionate", "proportion", "half", "50%", "50 %", "50 percent", "not shipped", "unshipped"]
+      ]
+    },
+    {
+      "id": "P3",
+      "category": "paraphrase",
+      "question": "If an overseas Pakistani visits home for a short holiday with two phones, can both phones use temporary registration without paying customs tax?",
+      "expected_document": "FBR Customs General Order No. 01 of 2024 — Regularization of Unregistered Mobile Devices (DIRBS)",
+      "expected_reference": "page 3",
+      "expected_fact_groups": [
+        ["only one", "one (1)", "1 mobile", "one mobile", "single mobile", "only 1", "one handset", "1 handset"]
+      ]
+    }
+  ],
+  "conversations": [
+    {
+      "id": "C1",
+      "turns": [
+        {
+          "turn": 1,
+          "question": "Tell me about the Export Facilitation Scheme under SRO 957(I)/2021.",
+          "expected_document": "Export Facilitation Scheme Rules 2021 - SRO 957(I)/2021 (updated 17 June 2026)",
+          "expected_references": ["page 1", "page 4"],
+          "expected_fact_groups": [
+            ["duty", "input", "exporter", "manufacturer", "export facilitation"]
+          ]
+        },
+        {
+          "turn": 2,
+          "question": "What are its limitations?",
+          "expected_document": "Export Facilitation Scheme Rules 2021 - SRO 957(I)/2021 (updated 17 June 2026)",
+          "expected_references": ["page 4", "page 1", "page 10", "page 11"],
+          "expected_fact_groups": [
+            ["scrap", "raw cotton", "cotton yarn", "grey cloth", "excluded", "10%", "ten per cent", "ministry of commerce", "value-addition", "value addition"]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "turns": [
+        {
+          "turn": 1,
+          "question": "What are the rules for exporting raw cotton under SRO 2486(I)/2025?",
+          "expected_document": "SRO 2486(I)/2025 — amendment to Export Policy Order, 2022",
+          "expected_references": ["SRO 2486(I)/2025"],
+          "expected_fact_groups": [
+            ["1%", "1 %", "1 percent", "one percent"],
+            ["180", "one hundred and eighty"]
+          ]
+        },
+        {
+          "turn": 2,
+          "question": "What happens if I miss the deadline for it?",
+          "expected_document": "SRO 2486(I)/2025 — amendment to Export Policy Order, 2022",
+          "expected_references": ["SRO 2486(I)/2025"],
+          "expected_fact_groups": [
+            ["forfeit", "forfeited", "forfeiture"],
+            ["proportionate", "proportion", "not shipped", "unshipped", "deposit"]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "turns": [
+        {
+          "turn": 1,
+          "question": "How does the Transfer of Residence vehicle import scheme work?",
+          "expected_document": "FBR Import of Vehicles — Taxpayer's Facilitation Guide",
+          "expected_references": ["page 3", "page 4"],
+          "expected_fact_groups": [
+            ["700", "two years", "overseas", "pakistani"]
+          ]
+        },
+        {
+          "turn": 2,
+          "question": "What is the age limit for it?",
+          "expected_document": "FBR Import of Vehicles — Taxpayer's Facilitation Guide",
+          "expected_references": ["page 4"],
+          "expected_fact_groups": [
+            ["3", "three"],
+            ["5", "five"]
+          ]
+        }
+      ]
+    }
+  ]
+}
