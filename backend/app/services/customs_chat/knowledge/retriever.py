@@ -63,14 +63,10 @@ class _Fused:
     anchor_relevance: float = 0.0
     fusion_score: float = 0.0
     from_anchor_query: bool = False
+    exact_sro_match: bool = False
 
 
-def _anchor_content_relevance(anchor_tokens: set[str], evidence: ScoredEvidence) -> float:
-    """Measure overlap against the user's substantive question terms so a
-    generic 2-word rewritten sub-query ('goods declaration') cannot outrank
-    passages matching the full question."""
-    if not anchor_tokens:
-        return evidence.lexical_relevance_score
+def _doc_tokens_for_evidence(evidence: ScoredEvidence) -> set[str]:
     chunk = evidence.chunk
     parent = evidence.parent
     searchable = " ".join(
@@ -84,10 +80,27 @@ def _anchor_content_relevance(anchor_tokens: set[str], evidence: ScoredEvidence)
         )
         if part
     )
-    doc_tokens = set(tokenize(searchable))
+    return set(tokenize(searchable))
+
+
+def _anchor_content_relevance(anchor_tokens: set[str], evidence: ScoredEvidence) -> float:
+    """Measure overlap against the user's substantive question terms so a
+    generic 2-word rewritten sub-query ('goods declaration') cannot outrank
+    passages matching the full question."""
+    if not anchor_tokens:
+        return evidence.lexical_relevance_score
+    doc_tokens = _doc_tokens_for_evidence(evidence)
     overlap = len(anchor_tokens & doc_tokens) / len(anchor_tokens)
-    sro_bonus = 0.35 if any(t.startswith("sro") and t in doc_tokens for t in anchor_tokens) else 0.0
-    pct_bonus = 0.35 if any(t.startswith("pct") and t in doc_tokens for t in anchor_tokens) else 0.0
+    sro_bonus = (
+        0.35
+        if any(t.startswith("sro") and len(t) > 3 and t in doc_tokens for t in anchor_tokens)
+        else 0.0
+    )
+    pct_bonus = (
+        0.35
+        if any(t.startswith("pct") and len(t) > 3 and t in doc_tokens for t in anchor_tokens)
+        else 0.0
+    )
     return overlap + sro_bonus + pct_bonus
 
 
@@ -162,6 +175,9 @@ def retrieve_evidence(
     anchor_query = ordered_queries[0]
     raw_anchor_tokens = set(tokenize(anchor_query))
     anchor_content_tokens = {t for t in raw_anchor_tokens if t not in _QUESTION_STOPWORDS} or raw_anchor_tokens
+    anchor_sro_tokens = {
+        t for t in anchor_content_tokens if t.startswith("sro") and len(t) > 3
+    }
 
     resolved_pct = pct_code
     if not resolved_pct:
@@ -211,6 +227,10 @@ def retrieve_evidence(
                     cross_encoder_rank=item.cross_encoder_rank,
                     lexical_relevance_score=round(effective_rel, 6),
                 )
+                sro_hit = bool(
+                    anchor_sro_tokens
+                    and (anchor_sro_tokens & _doc_tokens_for_evidence(item))
+                )
                 existing = fused.get(key)
                 if existing is None:
                     fused[key] = _Fused(
@@ -219,10 +239,12 @@ def retrieve_evidence(
                         anchor_relevance=anchor_rel,
                         fusion_score=rrf_contrib,
                         from_anchor_query=is_anchor,
+                        exact_sro_match=sro_hit,
                     )
                 else:
                     existing.fusion_score += rrf_contrib
                     existing.anchor_relevance = max(existing.anchor_relevance, anchor_rel)
+                    existing.exact_sro_match = existing.exact_sro_match or sro_hit
                     if is_anchor and not existing.from_anchor_query:
                         existing.evidence = updated_item
                         existing.from_anchor_query = True
@@ -233,7 +255,8 @@ def retrieve_evidence(
         fused.values(),
         key=lambda f: (
             1 if f.evidence.lexical_relevance_score >= resolved_tau_low else 0,
-            round(f.fusion_score, 4),
+            1 if f.exact_sro_match else 0,
+            round(f.fusion_score + 0.03 * f.anchor_relevance, 4),
             f.evidence.lexical_relevance_score,
             f.evidence.cross_encoder_score,
         ),

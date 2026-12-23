@@ -153,7 +153,7 @@ _WORD_NUMBERS: dict[str, int] = {
 }
 
 _PAREN_NUM_UNIT_RE = re.compile(
-    r"\(\s*(\d{1,4})\s*\)\s*(day|days|month|months|year|years|working\s+days?|percent|per\s+cent|%)",
+    r"\(\s*(\d{1,4})\s*\)\s*(days?|months?|years?|working\s+days?|percent|per\s+cent|%)",
     re.IGNORECASE,
 )
 _COMPOUND_HUNDRED_UNIT_RE = re.compile(

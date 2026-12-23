@@ -20,9 +20,14 @@ class OcrExtractionError(RuntimeError):
     """Raised when a selected page cannot produce usable OCR text."""
 
 
+_BACKEND_ROOT = Path(__file__).resolve().parents[3]
+
+
 def _resolve_tesseract_executable() -> str:
     configured = get_settings().ocr_executable
     executable = shutil.which(configured)
+    if executable is None and not Path(configured).is_absolute():
+        executable = shutil.which(str(_BACKEND_ROOT / configured))
     if executable is None:
         raise OcrConfigurationError(
             f"OCR executable '{configured}' is not installed or not on PATH."
