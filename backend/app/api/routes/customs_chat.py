@@ -60,7 +60,7 @@ router = APIRouter(prefix="/api/v1/customs-chat", tags=["Customs Assistant"])
 _KNOWN_GAPS = [
     "Import Policy Order 2022 (imports are not yet covered by a dedicated commercial-policy source)",
     "Full Pakistan Customs Tariff as retrievable narrative text (only textile chapters "
-    "50-63 and Fifth Schedule concessions are chunked for retrieval; all 7,636 FY2025-26 "
+    "50-63 and Fifth Schedule concessions are chunked for retrieval; all 7,591 FY2025-26 "
     "tariff lines across Chapters 1-99 are searchable via structured HS-code or product-name lookup)",
     "Baggage Rules SRO 666(I)/2006 (FBR's official Baggage brochure is image-only without OCR text)",
     "Customs Valuation Rules and individual Valuation Rulings",
@@ -383,7 +383,10 @@ def get_coverage(db: Session = Depends(get_db_session)):
     return CoverageResponse(
         indexed_documents=list(scope.source_documents),
         document_types=list(scope.document_types),
-        trade_directions_covered=["export", "import (partial - Customs Act/Rules only)"],
+        trade_directions_covered=[
+            "export",
+            "import (partial - Customs Act/Rules, PSW Import Manual, Vehicles, DIRBS, and Fifth Schedule)",
+        ],
         known_gaps=_KNOWN_GAPS,
         corpus_snapshot_date=snapshot.isoformat() if snapshot else None,
     )
