@@ -378,15 +378,19 @@ def answer_customs_question(
     # which would otherwise search for a bare number and likely find nothing.
     tariff_call: TariffLookupResult | None = None
     product_tariff_match = False
-    detected_code = understood.entities.get("hs_code") or tariff_lookup_mod.extract_hs_code(
-        understood.standalone_question
+    raw_code = tariff_lookup_mod.extract_hs_code(question)
+    detected_code = (
+        raw_code
+        or understood.entities.get("hs_code")
+        or tariff_lookup_mod.extract_hs_code(understood.standalone_question)
     )
-    if detected_code:
+    is_duty_ask = tariff_lookup_mod.is_tariff_or_duty_question(
+        understood.standalone_question, scope_intent=scope_verdict.intent
+    )
+    if detected_code and (raw_code is not None or is_duty_ask):
         emit_stage("tariff_lookup")
         tariff_call = tariff_lookup_mod.lookup_tariff(db, detected_code)
-    elif tariff_lookup_mod.is_tariff_or_duty_question(
-        understood.standalone_question, scope_intent=scope_verdict.intent
-    ):
+    elif is_duty_ask:
         product_match = tariff_lookup_mod.search_tariff_by_product(
             db,
             understood.standalone_question,
@@ -442,7 +446,7 @@ def answer_customs_question(
             db,
             search_queries=understood.search_queries,
             standalone_question=understood.standalone_question,
-            pct_code=understood.entities.get("hs_code"),
+            pct_code=detected_code or understood.entities.get("hs_code"),
             destination_country=understood.entities.get("country"),
             top_k=settings.customs_chat_top_k,
         )
@@ -503,7 +507,13 @@ def answer_customs_question(
             break
 
         emit_stage("output_guard")
-        evidence_text = "\n\n".join(working_evidence.passages)
+        if working_evidence.citations:
+            evidence_text = "\n\n".join(
+                retriever.format_citation_for_prompt(cit, idx + 1)
+                for idx, cit in enumerate(working_evidence.citations)
+            )
+        else:
+            evidence_text = "\n\n".join(working_evidence.passages)
         out_verdict = output_guard.check_output(
             draft.text, mode=mode, evidence_text=evidence_text, attempt=attempt
         )

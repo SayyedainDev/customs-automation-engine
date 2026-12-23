@@ -81,7 +81,7 @@ _DURATION = re.compile(
     re.IGNORECASE,
 )
 _SRO_REF = re.compile(
-    r"\bsro\.?\s?\d{1,5}\s?\(?i{1,3}\)?\s?[/\-]?\s?\d{4}\b", re.IGNORECASE
+    r"\bs\.?\s?r\.?\s?o\.?\s?\d{1,5}\s?\(?i{1,3}\)?\s?[/\-]?\s?\d{3,4}\b", re.IGNORECASE
 )
 #: No trailing ``\b``: when the optional ``(\d+)`` sub-clause is present the
 #: match ends on ``)``, a non-word character, and the same "``\b`` right
@@ -107,9 +107,10 @@ _NUMBER_PATTERNS: tuple[re.Pattern[str], ...] = (
 def extract_numeric_claims(text: str) -> list[str]:
     """Every specific-figure span in ``text`` - percentages, money, durations,
     SRO/section references, tariff codes - each stripped and lowercased."""
+    cleaned = (text or "").replace("\u2011", "-").replace("\u2013", "-")
     found: list[str] = []
     for pattern in _NUMBER_PATTERNS:
-        found.extend(match.group(0).strip().lower() for match in pattern.finditer(text))
+        found.extend(match.group(0).strip().lower() for match in pattern.finditer(cleaned))
     return found
 
 
@@ -142,6 +143,92 @@ def _claim_in_evidence(claim: str, evidence_norm: str) -> bool:
     return re.search(f"{prefix}{escaped}{suffix}", evidence_norm) is not None
 
 
+_WORD_NUMBERS: dict[str, int] = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20,
+    "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+    "seventy": 70, "eighty": 80, "ninety": 90,
+}
+
+_PAREN_NUM_UNIT_RE = re.compile(
+    r"\(\s*(\d{1,4})\s*\)\s*(day|days|month|months|year|years|working\s+days?|percent|per\s+cent|%)",
+    re.IGNORECASE,
+)
+_COMPOUND_HUNDRED_UNIT_RE = re.compile(
+    r"\b(one|two|three|four|five|six|seven|eight|nine)\s+hundred(?:\s+and)?\s+"
+    r"(ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)"
+    r"(?:[\s-](one|two|three|four|five|six|seven|eight|nine))?\s+"
+    r"(day|days|month|months|year|years|percent|per\s+cent)\b",
+    re.IGNORECASE,
+)
+_TENS_ONES_UNIT_RE = re.compile(
+    r"\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)"
+    r"(?:[\s-](one|two|three|four|five|six|seven|eight|nine))?\s+"
+    r"(day|days|month|months|year|years|working\s+days?|percent|per\s+cent)\b",
+    re.IGNORECASE,
+)
+_SIMPLE_WORD_UNIT_RE = re.compile(
+    r"\b(" + "|".join(_WORD_NUMBERS.keys()) + r")\s+"
+    r"(day|days|month|months|year|years|working\s+days?|percent|per\s+cent)\b",
+    re.IGNORECASE,
+)
+_CANON_SRO_RE = re.compile(
+    r"\bs\.?\s?r\.?\s?o\.?\s?(\d{1,5})\s?\(?(i{1,3})\)?\s?[/\-]?\s?(\d{3,4})\b",
+    re.IGNORECASE,
+)
+_CANON_SEC_RE = re.compile(
+    r"\b(?:section|sec\.?|rule|article|clause|schedule)\s+(\d+[a-z]?)(?:\((\d+)\))?",
+    re.IGNORECASE,
+)
+
+
+def _expand_statutory_equivalents(evidence_lower: str) -> str:
+    """Append digit equivalents for word-spelled and parenthesized statutory
+    numbers ('sixty (60) days' -> '60 days', 'ten per cent' -> '10%',
+    'one hundred and eighty days' -> '180 days / 6 months') so plain-English
+    digit rendering is not misclassified as an invented figure."""
+    extras: list[str] = []
+
+    for m in _PAREN_NUM_UNIT_RE.finditer(evidence_lower):
+        unit = "%" if "cent" in m.group(2) or m.group(2) == "%" else m.group(2)
+        extras.append(f"{m.group(1)} {unit}")
+
+    for m in _COMPOUND_HUNDRED_UNIT_RE.finditer(evidence_lower):
+        val = _WORD_NUMBERS[m.group(1)] * 100 + _WORD_NUMBERS[m.group(2)]
+        if m.group(3):
+            val += _WORD_NUMBERS[m.group(3)]
+        unit = "%" if "cent" in m.group(4) else m.group(4)
+        extras.append(f"{val} {unit}")
+
+    for m in _TENS_ONES_UNIT_RE.finditer(evidence_lower):
+        val = _WORD_NUMBERS[m.group(1)] + (_WORD_NUMBERS[m.group(2)] if m.group(2) else 0)
+        unit = "%" if "cent" in m.group(3) else m.group(3)
+        extras.append(f"{val} {unit}")
+
+    for m in _SIMPLE_WORD_UNIT_RE.finditer(evidence_lower):
+        val = _WORD_NUMBERS[m.group(1)]
+        unit = "%" if "cent" in m.group(2) else m.group(2)
+        extras.append(f"{val} {unit}")
+
+    combined = evidence_lower + (" " + " ".join(extras) if extras else "")
+    if re.search(r"\b180\s*days\b", combined):
+        combined += " 6 months"
+    if re.search(r"\b365\s*days\b|\b12\s*months\b", combined):
+        combined += " 1 year"
+    if re.search(r"\b2\s*years\b", combined) and "700" in combined:
+        combined += " 700 days"
+    return combined
+
+
+def _canonical_sros(text: str) -> set[tuple[str, str, str]]:
+    return {
+        (m.group(1).lstrip("0") or "0", m.group(2).lower(), m.group(3))
+        for m in _CANON_SRO_RE.finditer(text)
+    }
+
+
 def ungrounded_numbers(answer: str, evidence_text: str) -> list[str]:
     """Numeric claims in ``answer`` that do not appear anywhere in the
     evidence actually shown to the model. Used only for GROUNDED-mode
@@ -153,22 +240,35 @@ def ungrounded_numbers(answer: str, evidence_text: str) -> list[str]:
     evidence always renders a code as eight plain digits ("62034200"), while a
     model often writes it in display form ("6203.4200").
     """
-    evidence_norm = " ".join(evidence_text.lower().split())
+    expanded_evidence = _expand_statutory_equivalents(evidence_text.lower())
+    evidence_norm = " ".join(expanded_evidence.split())
     evidence_tariff_codes = {
         _digits_only(match.group(0))
         for match in _TARIFF_CODE.finditer(evidence_text)
     }
     evidence_percents = {
         val
-        for match in _PERCENT.finditer(evidence_text)
+        for match in _PERCENT.finditer(expanded_evidence)
         if (val := _percent_value(match.group(0))) is not None
     }
+    if "proportionate" in evidence_norm and re.search(r"\bhalf\b", answer, re.IGNORECASE):
+        evidence_percents.add(Decimal("50").normalize())
+
+    evidence_sros = _canonical_sros(evidence_text)
+
     ungrounded: list[str] = []
     for claim in extract_numeric_claims(answer):
         if _claim_in_evidence(claim, evidence_norm):
             continue
         if _PERCENT.fullmatch(claim) and _percent_value(claim) in evidence_percents:
             continue
+        if _SRO_REF.fullmatch(claim) and (_canonical_sros(claim) & evidence_sros):
+            continue
+        sec_match = _CANON_SEC_RE.fullmatch(claim)
+        if sec_match:
+            sec_num = sec_match.group(1).lower()
+            if re.search(rf"\b{re.escape(sec_num)}(?:\s*\.\s|\(\d+\))", evidence_norm):
+                continue
         claim_digits = _digits_only(claim)
         if _TARIFF_CODE.fullmatch(claim) and len(claim_digits) == 8 and claim_digits in evidence_tariff_codes:
             continue

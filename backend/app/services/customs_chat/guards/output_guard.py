@@ -48,6 +48,14 @@ _BANNED_LEGALESE = re.compile(
 )
 
 
+_QUOTED_SPAN_RE = re.compile(r'"[^"\n]{1,240}"|“[^”\n]{1,240}”')
+
+
+def _unquoted_prose(answer: str) -> str:
+    """Strip short verbatim statutory quotes before checking plain-English
+    legalese rules so quoting an SRO clause ('within 180 days thereof') does
+    not trigger a false regeneration."""
+    return _normalize_output(_QUOTED_SPAN_RE.sub(" ", answer or ""))
 def _prompt_leak(answer: str) -> bool:
     lowered = _normalize_output(answer)
     return any(marker in lowered for marker in _PROMPT_LEAK_MARKERS)
@@ -94,7 +102,7 @@ def check_output(
     if _scope_drift(answer):
         violations.append("answer drifted onto an out-of-domain subject")
 
-    if _BANNED_LEGALESE.search(_normalize_output(answer)):
+    if _BANNED_LEGALESE.search(_unquoted_prose(answer)):
         violations.append("answer uses banned legalese")
 
     if not violations:

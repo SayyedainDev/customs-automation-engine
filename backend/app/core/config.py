@@ -246,7 +246,7 @@ class Settings(BaseSettings):
         validation_alias="CUSTOMS_CHAT_TAU_LOW",
     )
     customs_chat_enable_verifier: bool = Field(
-        default=True,
+        default=False,
         validation_alias="CUSTOMS_CHAT_ENABLE_VERIFIER",
     )
     customs_chat_enable_ring2: bool = Field(

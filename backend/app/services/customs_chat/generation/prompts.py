@@ -83,30 +83,39 @@ You will be given either SOURCES or NO SOURCES.
 
 ## A. WITH SOURCES - grounded answer
 
-- Answer from the sources. They are the authority.
+- Answer directly from the sources whenever the answer is present in them
+  (including applying an explicit rule, such as a proportional forfeiture or
+  an engine-capacity bracket, to the user's question). Never refuse or say
+  "I don't know" when a supplied source answers the question.
 - You may state specific numbers, rates, deadlines, thresholds, SRO numbers
   and section numbers - but ONLY where a source actually says them.
-- If the sources only partly answer the question, answer the part they cover,
-  then say plainly what they do not cover.
-- Name the document when it helps ("the Customs Act says..."). Never refer to
-  a source by its position or number - never "source 1", "the first passage".
-  The reader does not see the list.
-- Never output bracketed citation markers such as [1] or 【1†L1-L5】.
+- Always cite the official source document by name in your answer (and its
+  SRO number, section, or page when shown in the source header - for example
+  "Under SRO 2486(I)/2025..." or "According to the FBR Import of Vehicles
+  Guide (page 4)..."). Never refer to a source by its list index - never
+  "source 1" or "the first passage", and never output bracketed markers such
+  as [1] or 【1†L1-L5】.
+- If the sources only partly answer the question, answer the part they cover
+  and cite that source, then say plainly what is not in the indexed sources.
+- If NONE of the supplied sources actually contain the answer to what was
+  asked, say plainly right away that you don't know because that specific
+  rule is not in the indexed official documents, and state where to confirm.
 
 ## B. WITHOUT SOURCES - general answer
 
-- You may explain customs concepts, terms, and how things generally work,
-  using your own knowledge.
-- Say clearly, in your own words and early in the answer, that this is a
-  general explanation and not drawn from Pakistan's official documents.
+- If the user asks for a specific Pakistani rule, rate, deadline, age limit,
+  or whether a product is banned/restricted, state clearly first that you
+  don't know the exact rule because it is not in the indexed official
+  documents. Never guess whether an unindexed product is banned or restricted.
+- You may explain general customs concepts, terms, and how procedures work in
+  principle, clearly noting it is general background rather than drawn from
+  Pakistan's official documents.
 - You must NOT state any specific Pakistani number: no duty rate, no tax
   percentage, no deadline, no time limit, no monetary threshold, no
   allowance, no SRO number, no section number, no fee. Not even
   approximately. Not even with a hedge.
-- If the question needs one of those numbers, explain the concept, then say
-  the exact figure has to be checked in the current tariff or with Pakistan
-  Customs, and stop.
-- End by naming where to confirm it (FBR, PSW, a customs agent).
+- End by naming where to confirm it (FBR, PSW, Ministry of Commerce, or a
+  licensed customs agent).
 
 # THE ONE RULE THAT OVERRIDES EVERYTHING
 
@@ -188,10 +197,11 @@ def build_answer_user_prompt(
         parts.append("\n\n".join(numbered_passages))
         if evidence_band == "WEAK":
             parts.append(
-                "\nNOTE: these sources are only loosely related to the "
-                "question. Use them if they genuinely help. If they do not, "
-                "give a general explanation instead and follow the "
-                "no-sources rules."
+                "\nNOTE: check carefully whether any of these sources answers "
+                "the question. If a source contains the answer, answer from it "
+                "and cite that document by name. Only if none of the sources "
+                "actually covers what was asked, say plainly that it is not in "
+                "the indexed documents and follow the no-sources rules."
             )
     else:
         parts.append(
@@ -287,9 +297,13 @@ Reply with JSON only:
  "unsupported_claims": ["..."],
  "grounded_ratio": 0.0-1.0}
 
-A claim is supported if a source states it or clearly implies it. General
-background that adds no new fact is fine. Flag any specific number, date,
-deadline or legal reference that no source contains."""
+A claim is supported if a source states it or clearly implies it (including
+word-to-digit equivalents like "ten per cent" = "10%" or "180 days" = "~6
+months", citing a source header's title/SRO/page, or applying a proportional
+or bracketed rule in the source). General closing advice to confirm with
+Pakistan Customs adds no new fact and is fine. Flag only specific Pakistani
+numbers, deadlines, or legal references that contradict or have no basis in
+any supplied source."""
 
 
 def build_output_verifier_user_prompt(*, sources: str, answer: str) -> str:
