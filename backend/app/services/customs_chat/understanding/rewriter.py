@@ -31,6 +31,7 @@ from app.services.customs_chat.generation.prompts import (
     QUERY_REWRITER_SYSTEM_PROMPT_V1,
     build_query_rewriter_user_prompt,
 )
+from app.services.customs_chat.guards.scope_vocab import OUT_OF_DOMAIN_RE
 from app.services.customs_chat.telemetry import log_stage
 
 _ENTITY_KEYS = ("hs_code", "product", "country", "trade_direction", "document_type")
@@ -43,7 +44,8 @@ _ENTITY_KEYS = ("hs_code", "product", "country", "trade_direction", "document_ty
 #: short first-turn question with no history to resolve against in the
 #: first place, never to a mid-conversation one.
 _REFERENTIAL_WORDS = re.compile(
-    r"\b(it|that|this|they|those|these|them)\b|^\s*what about\b|^\s*and\b|^\s*also\b",
+    r"\b(it|its|that|this|they|their|those|these|them|same|such)\b"
+    r"|^\s*what about\b|^\s*how about\b|^\s*and\b|^\s*also\b",
     re.IGNORECASE,
 )
 
@@ -67,10 +69,38 @@ def looks_already_standalone(question: str) -> bool:
     return not _REFERENTIAL_WORDS.search(text)
 
 
-def _trivial_rewrite(question: str) -> UnderstoodQuery:
+def _last_user_topic(history: str | None) -> str | None:
+    if not history:
+        return None
+    for raw_line in reversed(history.splitlines()):
+        line = raw_line.strip()
+        if line.startswith("User:"):
+            topic = line[len("User:") :].strip()
+            if topic:
+                return topic
+    return None
+
+
+def _fallback_rewrite(question: str, history: str | None = None) -> UnderstoodQuery:
+    cleaned = (question or "").strip()
+    if (
+        cleaned
+        and history
+        and _REFERENTIAL_WORDS.search(cleaned)
+        and not OUT_OF_DOMAIN_RE.search(cleaned)
+    ):
+        prior_topic = _last_user_topic(history)
+        if prior_topic:
+            combined = f"{cleaned} (regarding: {prior_topic})"
+            return UnderstoodQuery(
+                standalone_question=combined,
+                search_queries=(combined, prior_topic),
+                entities={key: None for key in _ENTITY_KEYS},
+                requires_history=True,
+            )
     return UnderstoodQuery(
-        standalone_question=question.strip(),
-        search_queries=(question.strip(),),
+        standalone_question=cleaned,
+        search_queries=(cleaned,) if cleaned else (),
         entities={key: None for key in _ENTITY_KEYS},
         requires_history=False,
     )
@@ -84,7 +114,7 @@ def rewrite_query(
     enabled: bool = True,
 ) -> UnderstoodQuery:
     if not enabled or not question.strip():
-        return _trivial_rewrite(question)
+        return _fallback_rewrite(question, history=history)
 
     try:
         settings = get_settings()
@@ -97,9 +127,9 @@ def rewrite_query(
             max_completion_tokens=300,
             temperature=0.0,
         )
-    except Exception as exc:  # noqa: BLE001 - any Groq failure falls back to trivial rewrite
+    except Exception as exc:  # noqa: BLE001 - any Groq failure falls back to deterministic rewrite
         log_stage("query_rewriter", error=str(exc)[:200])
-        return _trivial_rewrite(question)
+        return _fallback_rewrite(question, history=history)
 
     standalone = str(payload.get("standalone_question") or question).strip()
     raw_queries = payload.get("search_queries")

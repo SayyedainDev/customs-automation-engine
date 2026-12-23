@@ -25,7 +25,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db_session
@@ -331,11 +331,12 @@ def get_conversation(conversation_id: UUID, db: Session = Depends(get_db_session
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
+    role_order = case((ChatTurn.role == "assistant", 1), else_=0)
     turns = (
         db.execute(
             select(ChatTurn)
             .where(ChatTurn.conversation_id == conversation_id)
-            .order_by(ChatTurn.created_at)
+            .order_by(ChatTurn.created_at.asc(), role_order.asc())
         )
         .scalars()
         .all()

@@ -251,11 +251,30 @@ def answer_customs_question(
         )
 
     conversation = history.get_or_create_conversation(db, conversation_id, shipment_id=None)
+    history_text = history.load_history_text(
+        db, conversation.id, max_turns=settings.customs_chat_history_turns
+    )
 
-    # --- Layer 2: scope router -------------------------------------------
+    # --- Query understanding & Layer 2 scope router ----------------------
+    # On Turn 2+ (history_text is present), resolve pronouns ("what are its
+    # limitations?", "what if I miss the deadline for it?") into a standalone
+    # question BEFORE scope routing and retrieval. On Turn 1 (no history),
+    # run the fast scope check first so off-topic prompts short-circuit with
+    # zero Groq calls.
+    understood = None
+    if history_text is not None:
+        emit_stage("query_rewriter")
+        understood = rewriter.rewrite_query(
+            question,
+            history=history_text,
+            client=client,
+            enabled=settings.customs_chat_enable_query_rewriter,
+        )
+
     emit_stage("scope_router")
+    scope_target = understood.standalone_question if understood is not None else question
     scope_verdict = scope_router.classify_scope(
-        question,
+        scope_target,
         client=client,
         enable_llm=settings.customs_chat_enable_llm_scope_classifier,
     )
@@ -278,24 +297,17 @@ def answer_customs_question(
             stages=tuple(stages),
         )
 
-    # --- Query understanding ---------------------------------------------
-    emit_stage("query_rewriter")
-    history_text = history.load_history_text(
-        db, conversation.id, max_turns=settings.customs_chat_history_turns
-    )
-    # Latency shortcut (docs section 8): a short, pronoun-free first-turn
-    # question has nothing for the rewriter to resolve against history and
-    # rarely benefits from query expansion enough to justify the extra Groq
-    # round trip. Only applies with no history at all - a mid-conversation
-    # question always goes through the rewriter, since that is exactly where
-    # "what about for China?" needs it.
-    skip_rewrite_for_speed = history_text is None and rewriter.looks_already_standalone(question)
-    understood = rewriter.rewrite_query(
-        question,
-        history=history_text,
-        client=client,
-        enabled=settings.customs_chat_enable_query_rewriter and not skip_rewrite_for_speed,
-    )
+    if understood is None:
+        emit_stage("query_rewriter")
+        # Latency shortcut (docs section 8): a short, pronoun-free first-turn
+        # question has nothing for the rewriter to resolve against history.
+        skip_rewrite_for_speed = rewriter.looks_already_standalone(question)
+        understood = rewriter.rewrite_query(
+            question,
+            history=None,
+            client=client,
+            enabled=settings.customs_chat_enable_query_rewriter and not skip_rewrite_for_speed,
+        )
 
     # --- Tool: deterministic textile compliance checklist -------------------
     # docs section 13.5: the deterministic compliance engine decides the

@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from app.models.customs_chat import ChatConversation, ChatTurn
@@ -44,11 +44,12 @@ def load_history_text(db: Session, conversation_id: UUID, *, max_turns: int) -> 
     message, not per exchange), matching ``CUSTOMS_CHAT_HISTORY_TURNS``."""
     if max_turns <= 0:
         return None
+    role_order = case((ChatTurn.role == "assistant", 1), else_=0)
     rows = (
         db.execute(
             select(ChatTurn)
             .where(ChatTurn.conversation_id == conversation_id)
-            .order_by(ChatTurn.created_at.desc())
+            .order_by(ChatTurn.created_at.desc(), role_order.desc())
             .limit(max_turns)
         )
         .scalars()

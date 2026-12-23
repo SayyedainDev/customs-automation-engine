@@ -255,6 +255,7 @@ function TariffLookupCard({ lookup }: { lookup: ChatTariffLookup }) {
 export function CustomsChatPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeShipmentId = searchParams.get("shipment_id");
+  const sessionKey = `cace:customs_chat:conv:${activeShipmentId ?? "general"}`;
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatTurnUI[]>([]);
   const [input, setInput] = useState("");
@@ -268,9 +269,56 @@ export function CustomsChatPage() {
   const scrollAnchorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    let active = true;
+    const savedId =
+      typeof window !== "undefined"
+        ? window.sessionStorage.getItem(sessionKey)
+        : null;
+    if (!savedId) {
+      setConversationId(null);
+      setMessages([]);
+      return () => {
+        active = false;
+      };
+    }
+    setConversationId(savedId);
+    api
+      .getCustomsChatConversation(savedId)
+      .then((history) => {
+        if (!active) return;
+        setMessages(
+          history.turns.map((turn) => ({
+            id: turn.id,
+            role: turn.role === "user" ? "user" : "assistant",
+            text: turn.content,
+            mode: (turn.mode as ChatRing | null) ?? undefined,
+            evidenceBand: (turn.evidence_band as EvidenceBand | null) ?? undefined,
+            sources: turn.sources ?? [],
+          })),
+        );
+      })
+      .catch(() => {
+        if (!active) return;
+        if (typeof window !== "undefined") {
+          window.sessionStorage.removeItem(sessionKey);
+        }
+        setConversationId(null);
+        setMessages([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionKey]);
+
+  const startNewChat = () => {
+    abortRef.current?.abort();
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(sessionKey);
+    }
     setConversationId(null);
     setMessages([]);
-  }, [activeShipmentId]);
+    setError(null);
+  };
 
   useEffect(() => {
     let active = true;
@@ -370,6 +418,9 @@ export function CustomsChatPage() {
             evidence_band: EvidenceBand;
           };
           setConversationId(data.conversation_id);
+          if (typeof window !== "undefined") {
+            window.sessionStorage.setItem(sessionKey, data.conversation_id);
+          }
           resolvedMessageId = data.message_id;
           patchAssistant({ mode: data.mode, evidenceBand: data.evidence_band });
           break;
@@ -698,6 +749,16 @@ export function CustomsChatPage() {
                   )}
                   Send
                 </button>
+                {messages.length > 0 ? (
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={startNewChat}
+                    disabled={busy}
+                  >
+                    New chat
+                  </button>
+                ) : null}
               </form>
             </div>
           </section>

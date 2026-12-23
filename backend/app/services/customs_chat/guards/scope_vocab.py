@@ -125,6 +125,10 @@ ANCHOR_STEMS: tuple[str, ...] = (
     "finance act",
     "regulatory duty",
     "export facilitation scheme",
+    "efs",
+    "ioco",
+    "dirbs",
+    "pta",
 )
 
 #: Weak signal A - the question is situated in cross-border movement of

@@ -259,11 +259,15 @@ Reply with JSON only:
 
 Rules:
 - standalone_question: rewrite so it makes sense with no conversation
-  history. Resolve "it", "that", "what about for China?" using the history.
-- search_queries: 2-3 SHORT keyword queries in the vocabulary official
-  documents actually use. Not sentences. Include the legal term as well as
-  the everyday one - a person says "paperwork", the law says "documents";
-  a person says "customs form", the law says "goods declaration".
+  history. Resolve "it", "its", "that", "they", or "what about for China?"
+  into the exact scheme, product, or SRO named in HISTORY.
+- If QUESTION is unrelated to customs/trade (e.g. sports, coding, politics),
+  keep standalone_question equal to QUESTION verbatim without attaching
+  customs terms from HISTORY.
+- search_queries: 2-3 focused search phrases in the vocabulary official
+  documents use. EVERY search query must keep the specific subject, scheme,
+  product, or SRO number being asked about - never emit a bare generic term
+  on its own.
 - trade_direction: "import", "export", or "both".
 - Use null for anything not present. Never guess a country or an HS code."""
 
