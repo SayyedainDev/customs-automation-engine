@@ -107,7 +107,7 @@ class Settings(BaseSettings):
 
     # --- Phase 3B production RAG: embeddings, reranker, vector store ---
     regulatory_embedding_model: str = Field(
-        default="BAAI/bge-small-en-v1.5",
+        default="sentence-transformers/all-MiniLM-L6-v2",
         validation_alias="REGULATORY_EMBEDDING_MODEL",
     )
     regulatory_embedding_batch_size: int = Field(

@@ -66,6 +66,7 @@ def _chunk_meta(chunk: RegulatoryChunk) -> dict:
             chunk.legal_cutoff_date.isoformat() if chunk.legal_cutoff_date else None
         ),
         "rule_data_version": chunk.rule_data_version,
+        "ingestion_version": chunk.ingestion_version,
     }
 
 
@@ -108,10 +109,12 @@ def build_vector_index(
     for child in children:
         child_ids.add(child.chunk_id)
         vector = existing.get(child.chunk_id)
+        stored_ingest_ver = (vector.meta or {}).get("ingestion_version") if vector is not None else None
         fresh = (
             vector is not None
             and not rebuild
             and vector.document_checksum == child.document_checksum
+            and stored_ingest_ver == child.ingestion_version
             and vector.embedding_model == embedder.model_name
             and vector.embedding_dim == embedder.dimension
             and vector.index_version == VECTOR_INDEX_VERSION

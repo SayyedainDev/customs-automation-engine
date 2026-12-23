@@ -19,6 +19,7 @@ from app.models.regulatory import RegulatoryChunk
 from app.services.compliance.result_builder import LEGAL_CUTOFF_DATE
 from app.services.compliance.rule_loader import load_compliance_rules
 from app.services.regulatory.chunking import (
+    _normalize,
     split_by_sequential_numbered_headings,
     split_child_chunks,
     split_parent_sections,
@@ -30,7 +31,7 @@ from app.services.regulatory.sources import (
     iter_units,
 )
 
-INGESTION_VERSION = "regulatory-ingest-v1"
+INGESTION_VERSION = "regulatory-ingest-v2"
 
 
 @dataclass
@@ -185,7 +186,11 @@ def ingest_source(
             select(RegulatoryChunk).where(RegulatoryChunk.source_path == source_path)
         ).scalars()
     )
-    if existing and existing[0].document_checksum == checksum:
+    if (
+        existing
+        and existing[0].document_checksum == checksum
+        and existing[0].ingestion_version == INGESTION_VERSION
+    ):
         return SourceResult(
             key=source.key,
             source_document=source.source_document,
@@ -220,8 +225,11 @@ def ingest_source(
         if unit.page_number is not None:
             result.pages_processed += 1
         unit_key = f"pg{unit.page_number}" if unit.page_number else f"u{unit_number}"
+        cleaned_unit_text = _normalize(unit.text)
+        if not cleaned_unit_text:
+            continue
         parents, last_section_number = _split_parents(
-            source, unit.text, last_section_number=last_section_number
+            source, cleaned_unit_text, last_section_number=last_section_number
         )
         for parent_index, (parent_text, section_label) in enumerate(parents):
             parent_chunk_id = f"{slug}:{unit_key}:p{parent_index}"

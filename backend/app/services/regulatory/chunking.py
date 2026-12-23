@@ -18,6 +18,10 @@ from dataclasses import dataclass
 PARENT_TARGET_CHARS = 1800
 PARENT_HARD_CAP = 3200
 CHILD_TARGET_CHARS = 480
+CHILD_OVERLAP_CHARS = 120
+CHILD_MIN_TAIL_CHARS = 80
+
+_PDF_PRIVATE_BULLETS = re.compile(r"[\uf000-\uf8ff]+")
 
 # A block that begins with one of these markers starts a fresh parent section.
 # Roman-numeral sub-clauses ((i), (ii), ...) belong inside their parent SRO/section
@@ -29,6 +33,7 @@ _SECTION_START = re.compile(
 
 def _normalize(text: str) -> str:
     text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = _PDF_PRIVATE_BULLETS.sub("- ", text)
     # Collapse 3+ blank lines to a single blank-line separator.
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
@@ -189,28 +194,64 @@ def split_by_sequential_numbered_headings(
     )
 
 
-def split_child_chunks(parent_text: str) -> list[str]:
-    """Split one parent section into search-sized child windows by line."""
-    lines = [line for line in parent_text.split("\n")]
-    children: list[str] = []
+def split_child_chunks(
+    parent_text: str,
+    *,
+    overlap_chars: int = CHILD_OVERLAP_CHARS,
+    min_tail_chars: int = CHILD_MIN_TAIL_CHARS,
+) -> list[str]:
+    """Split one parent section into overlapping search-sized child windows by line."""
+    stripped_parent = parent_text.strip()
+    if not stripped_parent:
+        return []
+
+    lines = stripped_parent.split("\n")
+    child_line_groups: list[list[str]] = []
     current: list[str] = []
     current_len = 0
-
-    def flush() -> None:
-        nonlocal current, current_len
-        if current:
-            joined = "\n".join(current).strip()
-            if joined:
-                children.append(joined)
-            current = []
-            current_len = 0
+    new_chars_in_current = 0
 
     for line in lines:
         line_len = len(line) + 1
         if current and current_len + line_len > CHILD_TARGET_CHARS:
-            flush()
+            if any(part.strip() for part in current):
+                child_line_groups.append(list(current))
+            # Carry trailing lines as overlap into the next child window so
+            # table headers and clause openings are not severed from values.
+            overlap: list[str] = []
+            overlap_len = 0
+            if overlap_chars > 0:
+                for prev_line in reversed(current):
+                    prev_len = len(prev_line) + 1
+                    if overlap and overlap_len + prev_len > overlap_chars:
+                        break
+                    if prev_len >= current_len:
+                        break
+                    overlap.append(prev_line)
+                    overlap_len += prev_len
+                overlap.reverse()
+            current = overlap
+            current_len = overlap_len
+            new_chars_in_current = 0
         current.append(line)
         current_len += line_len
-    flush()
-    # A parent with no usable split still yields at least itself as one child.
-    return children or [parent_text.strip()]
+        new_chars_in_current += len(line.strip())
+
+    if current and any(part.strip() for part in current):
+        if child_line_groups and new_chars_in_current < min_tail_chars:
+            # Merge tiny trailing fragments ("case may be.", bare page numbers)
+            # into the previous child rather than indexing orphan noise vectors.
+            prev = child_line_groups[-1]
+            # Append only lines that were not carried as overlap from prev.
+            overlap_count = 0
+            max_k = min(len(prev), len(current))
+            for k in range(max_k, 0, -1):
+                if prev[-k:] == current[:k]:
+                    overlap_count = k
+                    break
+            child_line_groups[-1].extend(current[overlap_count:])
+        else:
+            child_line_groups.append(list(current))
+
+    children = ["\n".join(group).strip() for group in child_line_groups if "\n".join(group).strip()]
+    return children or [stripped_parent]
