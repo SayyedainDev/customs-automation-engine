@@ -37,6 +37,20 @@ _RANK_NORMALIZATION = 32
 
 _TSQUERY_STRIP = re.compile(r"[^\w\s]")
 
+_TSQUERY_STOPWORDS = frozenset(
+    {
+        "a", "about", "an", "and", "any", "are", "as", "at", "be", "been",
+        "by", "can", "could", "did", "do", "does", "for", "from", "give",
+        "has", "have", "how", "i", "if", "in", "into", "is", "it", "its",
+        "many", "may", "me", "might", "much", "must", "my", "not", "of",
+        "on", "or", "our", "should", "so", "some", "tell", "than", "that",
+        "the", "their", "them", "then", "there", "these", "they", "this",
+        "those", "to", "under", "us", "was", "we", "were", "what", "when",
+        "where", "which", "who", "whom", "whose", "why", "will", "with",
+        "within", "without", "would", "you", "your",
+    }
+)
+
 
 @dataclass(frozen=True)
 class LexicalHit:
@@ -64,14 +78,19 @@ def postgres_fts_available(db: Session) -> bool:
 
 
 def _to_tsquery_input(query: str) -> str:
-    """Reduce a normalized query to whitespace-separated words.
+    """Reduce a normalized query to substantive whitespace-separated words.
 
     ``websearch_to_tsquery`` is used downstream. Punctuation is stripped so a
     PCT code written as ``5205.2100`` becomes the searchable tariff lexemes
-    ``5205`` and ``2100`` rather than an accidental phrase/operator.
+    ``5205`` and ``2100`` rather than an accidental phrase/operator. Common
+    stopwords (including ``or``) are dropped so un-IDF-weighted ``ts_rank_cd``
+    does not dilute real domain terms; if every token is a stopword we keep
+    the original tokens rather than producing an empty query.
     """
     cleaned = _TSQUERY_STRIP.sub(" ", query or "")
-    return " ".join(cleaned.split())
+    tokens = cleaned.split()
+    filtered = [tok for tok in tokens if tok.casefold() not in _TSQUERY_STOPWORDS]
+    return " ".join(filtered or tokens)
 
 
 def search_lexical_candidates(
