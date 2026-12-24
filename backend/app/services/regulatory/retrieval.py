@@ -166,6 +166,8 @@ def _query_source_intent(query: str) -> str | None:
         or re.search(r"\bgoods declarations?\b", lowered)
     ):
         return "customs_rules"
+    if "import policy order" in lowered:
+        return "import_policy"
     if (
         "export policy order" in lowered
         or bool(_SRO.search(query))
@@ -224,9 +226,17 @@ def _source_compatibility(
             return 4
         return 1 if kind == OFFICIAL_REGULATION else 0
     if intent == "customs_rules":
-        if document_type == "customs_rules" or "customs rules" in title:
+        if (
+            document_type == "customs_rules"
+            or "customs rules" in title
+            or "export facilitation scheme" in title
+        ):
             return 4
         return 2 if kind == OFFICIAL_PROCEDURE else 0
+    if intent == "import_policy":
+        if kind == OFFICIAL_POLICY and "import policy order" in title:
+            return 4
+        return 2 if kind == OFFICIAL_POLICY else (1 if kind == CURATED_RULE_SUMMARY else 0)
     if intent == "export_policy":
         if kind == OFFICIAL_POLICY:
             return 4

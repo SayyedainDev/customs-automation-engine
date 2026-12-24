@@ -525,6 +525,113 @@ def discover_sources() -> list[RegulatorySource]:
             currency_status="current",
             restrict_to_textile_pages=False,
         ),
+        RegulatorySource(
+            key="import_policy_order_2022_core",
+            kind="pdf_pages",
+            path=REG
+            / "raw/commerce/import_policy/"
+            "import_policy_order_2022_sro_545_i_2022.pdf",
+            source_document="Import Policy Order, 2022 — SRO 545(I)/2022 (consolidated)",
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="import_policy_order",
+            validation_status="partially_verified",
+            source_url="https://www.tipp.gov.pk/upload/files/legal_20261119112048.pdf",
+            sro_number="545(I)/2022",
+            default_pct_codes=[],
+            issue_date=date(2022, 4, 22),
+            source_kind="official_policy",
+            currency_status="current",
+            restrict_to_textile_pages=False,
+            page_range=(1, 30),
+        ),
+        RegulatorySource(
+            key="import_policy_order_2022_appendices",
+            kind="pdf_pages",
+            path=REG
+            / "raw/commerce/import_policy/"
+            "import_policy_order_2022_sro_545_i_2022.pdf",
+            source_document=(
+                "Import Policy Order, 2022 — SRO 545(I)/2022 "
+                "(Appendices E-O: Vehicles & Special Regimes)"
+            ),
+            issuing_authority="Government of Pakistan, Ministry of Commerce",
+            document_type="import_policy_order",
+            validation_status="partially_verified",
+            source_url="https://www.tipp.gov.pk/upload/files/legal_20261119112048.pdf",
+            sro_number="545(I)/2022",
+            default_pct_codes=[],
+            issue_date=date(2022, 4, 22),
+            source_kind="official_policy",
+            currency_status="current",
+            restrict_to_textile_pages=False,
+            page_range=(481, 529),
+        ),
+        RegulatorySource(
+            key="fbr_baggage_rules_2006",
+            kind="pdf_pages",
+            path=REG
+            / "raw/fbr/baggage/"
+            "baggage_rules_2006_sro_666_i_2006.pdf",
+            source_document="Baggage Rules, 2006 — SRO 666(I)/2006",
+            issuing_authority="Government of Pakistan, Federal Board of Revenue",
+            document_type="sro",
+            validation_status="partially_verified",
+            source_url=(
+                "https://download1.fbr.gov.pk/SROs/"
+                "2024129141213475172006sro666.pdf"
+            ),
+            sro_number="666(I)/2006",
+            default_pct_codes=[],
+            issue_date=date(2006, 6, 28),
+            effective_date=date(2006, 7, 1),
+            source_kind="official_regulation",
+            currency_status="current",
+            restrict_to_textile_pages=False,
+        ),
+        RegulatorySource(
+            key="sro_209_2009_textile_duty_drawback",
+            kind="pdf_pages",
+            path=REG
+            / "raw/fbr/export_sros/"
+            "sro_209_i_2009_textile_duty_drawback_rates.pdf",
+            source_document=(
+                "SRO 209(I)/2009 — Duty Drawback Rates on Export of Textile and Allied Products"
+            ),
+            issuing_authority="Government of Pakistan, Federal Board of Revenue",
+            document_type="sro",
+            validation_status="partially_verified",
+            source_url="https://download1.fbr.gov.pk/SROS/2009sro209.pdf",
+            sro_number="209(I)/2009",
+            default_pct_codes=[],
+            issue_date=date(2009, 3, 5),
+            effective_date=date(2009, 3, 5),
+            source_kind="official_regulation",
+            currency_status="historical_reference",
+            restrict_to_textile_pages=False,
+        ),
+        RegulatorySource(
+            key="sro_2335_2025_eds_exemption",
+            kind="text_file",
+            path=REG
+            / "processed/fbr/export_sros/"
+            "sro_2335_i_2025_export_development_surcharge_exemption_validated.txt",
+            source_document=(
+                "SRO 2335(I)/2025 — Exemption of Export Development Surcharge on Exports"
+            ),
+            issuing_authority="Government of Pakistan, Ministry of Finance and Revenue",
+            document_type="sro",
+            validation_status="verified",
+            source_url=(
+                "https://download1.fbr.gov.pk/SROs/"
+                "202512213124315719SRO2335(I)-2025dated01.12.2025.pdf"
+            ),
+            sro_number="2335(I)/2025",
+            default_pct_codes=list(ALL_CODES),
+            issue_date=date(2025, 12, 1),
+            effective_date=date(2025, 12, 1),
+            source_kind="official_regulation",
+            currency_status="current",
+        ),
     ]
 
 

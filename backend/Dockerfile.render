@@ -80,6 +80,12 @@ COPY regulatory_data/raw/fbr/mobile_dirbs/cgo_01_2024_mobile_devices_dirbs.pdf \
     /app/regulatory_data/raw/fbr/mobile_dirbs/cgo_01_2024_mobile_devices_dirbs.pdf
 COPY regulatory_data/raw/fbr/fifth_schedule/fifth_schedule_customs_act_2026_27.pdf \
     /app/regulatory_data/raw/fbr/fifth_schedule/fifth_schedule_customs_act_2026_27.pdf
+COPY regulatory_data/raw/commerce/import_policy/import_policy_order_2022_sro_545_i_2022.pdf \
+    /app/regulatory_data/raw/commerce/import_policy/import_policy_order_2022_sro_545_i_2022.pdf
+COPY regulatory_data/raw/fbr/baggage/baggage_rules_2006_sro_666_i_2006.pdf \
+    /app/regulatory_data/raw/fbr/baggage/baggage_rules_2006_sro_666_i_2006.pdf
+COPY regulatory_data/raw/fbr/export_sros/sro_209_i_2009_textile_duty_drawback_rates.pdf \
+    /app/regulatory_data/raw/fbr/export_sros/sro_209_i_2009_textile_duty_drawback_rates.pdf
 
 RUN mkdir -p uploads/documents \
     && useradd --create-home --shell /usr/sbin/nologin customs \

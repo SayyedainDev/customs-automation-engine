@@ -58,16 +58,18 @@ router = APIRouter(prefix="/api/v1/customs-chat", tags=["Customs Assistant"])
 #: on /coverage so a user can discover the corpus's limits from one page
 #: rather than one refusal at a time.
 _KNOWN_GAPS = [
-    "Import Policy Order 2022 (imports are not yet covered by a dedicated commercial-policy source)",
+    "Import Policy Order 2022 middle HS-code Annex tables (pages 31-480; operative "
+    "clauses 1-22, Appendix-A banned items, and Appendices E-O are indexed)",
     "Full Pakistan Customs Tariff as retrievable narrative text (only textile chapters "
     "50-63 and Fifth Schedule concessions are chunked for retrieval; all 7,591 FY2025-26 "
     "tariff lines across Chapters 1-99 are searchable via structured HS-code or product-name lookup)",
-    "Baggage Rules SRO 666(I)/2006 (FBR's official Baggage brochure is image-only without OCR text)",
-    "Customs Valuation Rules and individual Valuation Rulings",
-    "Courier and postal import rules (SRO 1360(I)/2010)",
+    "Individual FBR Valuation Rulings (general Customs Valuation Rules in Customs Rules "
+    "2001 are indexed, not commodity-specific Valuation Rulings)",
+    "Post-2009 amendments to Textile Duty Drawback SRO 209(I)/2009 (base SRO 209(I)/2009 "
+    "is indexed as historical reference; confirm current amended schedule rates with FBR)",
     "Sales tax and income tax schedules at the import stage (standard baseline rates are "
     "illustrative only; confirm exact SRO exemptions with FBR)",
-    "Textile duty drawback SROs (on disk under raw/fbr/export_sros, not yet indexed)",
+    "Live NBP daily customs exchange-rate feeds",
 ]
 
 
@@ -385,7 +387,7 @@ def get_coverage(db: Session = Depends(get_db_session)):
         document_types=list(scope.document_types),
         trade_directions_covered=[
             "export",
-            "import (partial - Customs Act/Rules, PSW Import Manual, Vehicles, DIRBS, and Fifth Schedule)",
+            "import (Import Policy Order 2022, Customs Act/Rules, PSW Import Manual, Baggage Rules, Vehicles, DIRBS, and Fifth Schedule)",
         ],
         known_gaps=_KNOWN_GAPS,
         corpus_snapshot_date=snapshot.isoformat() if snapshot else None,

@@ -183,7 +183,10 @@ def ingest_source(
 
     existing = list(
         db.execute(
-            select(RegulatoryChunk).where(RegulatoryChunk.source_path == source_path)
+            select(RegulatoryChunk).where(
+                RegulatoryChunk.source_path == source_path,
+                RegulatoryChunk.source_document == source.source_document,
+            )
         ).scalars()
     )
     if (
