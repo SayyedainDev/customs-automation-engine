@@ -1,7 +1,7 @@
 # CACE — Customs & Automated Compliance Engine
 
 [![CI](https://github.com/SayyedainDev/customs-automation-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/SayyedainDev/customs-automation-engine/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-1%2C514_passing-brightgreen)](.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/Tests-1%2C515_passing-brightgreen)](.github/workflows/ci.yml)
 [![Typecheck](https://img.shields.io/badge/mypy-0_errors_(196_files)-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
@@ -21,11 +21,11 @@ Pakistan textile exporters routinely face shipment holds from cross-document qua
 
 | Dimension | Measured Result | Evidence |
 | --- | --- | --- |
-| **Automated Verification** | **1,514 passed**, 0 failed (1,508 backend/Spec Tree `pytest` + 6 `vitest` UI tests) | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **Automated Verification** | **1,515 passed**, 0 failed (1,509 backend/Spec Tree `pytest` + 6 `vitest` UI tests) | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
 | **Static Quality Gates** | **0 `mypy` errors** across 196 Python files; `ruff` clean; strict `tsc --noEmit && vite build` | [`pyproject.toml`](pyproject.toml) |
 | **Hybrid Extraction Efficiency** | **96.9%** (`31/32`) digital PDFs resolved locally at **0 tokens** (`0.004s` median); **87.8% token reduction** vs LLM-only (`7,187 → 874`) with **0** HTTP 429 failures | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) |
 | **Authoritative AI Safety** | Non-LLM compliance verdicts, Unicode NFKC/zero-width prompt-injection guards, SRO citation validation, immutable audit revisions, SHA-256 hash-chained audit ledger | [`SECURITY.md`](SECURITY.md), [`spx/15-authoritative-safety.pdr.md`](spx/15-authoritative-safety.pdr.md) |
-| **Zero-Key Reproducibility** | One-command Docker Compose auto-seeds **7,591 tariff lines** & **8,910 regulatory vectors** across **22 sources**, plus built-in 1-click sample shipments and zero-key CI (`GROQ_API_KEY` optional) | [`docker-compose.yml`](docker-compose.yml), [`bootstrap_runtime_data.py`](backend/scripts/bootstrap_runtime_data.py) |
+| **Zero-Key Reproducibility** | One-command Docker Compose auto-seeds **7,591 tariff lines** & **9,377 regulatory vectors** across **27 sources**, plus built-in 1-click sample shipments and zero-key CI (`GROQ_API_KEY` optional) | [`docker-compose.yml`](docker-compose.yml), [`bootstrap_runtime_data.py`](backend/scripts/bootstrap_runtime_data.py) |
 
 ---
 
@@ -148,7 +148,7 @@ cd customs-automation-engine
 docker compose up --build
 ```
 
-On cold start, [`bootstrap_runtime_data.py`](backend/scripts/bootstrap_runtime_data.py) idempotently seeds **7,591 FY2025–26 Pakistan Customs Tariff lines**, ingests all **22 regulatory sources**, and builds the **8,910-chunk dense vector index** automatically (skipping in `<1s` on subsequent restarts).
+On cold start, [`bootstrap_runtime_data.py`](backend/scripts/bootstrap_runtime_data.py) idempotently seeds **7,591 FY2025–26 Pakistan Customs Tariff lines**, ingests all **27 regulatory sources**, and builds the **9,377-chunk dense vector index** automatically (skipping in `<1s` on subsequent restarts).
 
 Open **`http://localhost:8000/app/`** (Operations Console) or **`http://localhost:8000/docs`** (Interactive OpenAPI docs). Every HTTP response carries `X-Request-ID` and `X-Process-Time-Ms` headers.
 
@@ -203,7 +203,7 @@ curl -s -X POST http://localhost:8000/api/v1/compliance/calculate-duties \
 
 ### Offline Verification Suite (Matches GitHub Actions CI)
 
-Run all 1,514 automated tests (backend, Spec Tree, and frontend Vitest), static typecheck, linter, Spec Tree validation, and frontend production build without downloading Hugging Face models or needing external credentials:
+Run all 1,515 automated tests (backend, Spec Tree, and frontend Vitest), static typecheck, linter, Spec Tree validation, and frontend production build without downloading Hugging Face models or needing external credentials:
 
 ```bash
 REGULATORY_ENABLE_REAL_MODELS=false LANGGRAPH_CHECKPOINT_BACKEND=memory pytest -c pyproject.toml
