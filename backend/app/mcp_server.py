@@ -4,12 +4,12 @@ Exposes CACE's authoritative deterministic tools to MCP-compatible AI clients:
 1. ``lookup_pakistan_tariff``: Exact/prefix HS/PCT code lookup from ``tariff_lines``.
 2. ``calculate_pakistan_customs_duties``: Exact Decimal 2026-27 cascading duty & tax calculator.
 3. ``get_textile_export_checklist``: Deterministic textile export document checklist.
-4. ``search_pakistan_customs_regulations``: Hybrid BM25 + BGE-Small + CrossEncoder regulatory search.
+4. ``search_pakistan_customs_regulations``: Hybrid BM25 + MiniLM-L6 + CrossEncoder regulatory search.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 
 @contextmanager
-def _db_session():
+def _db_session() -> Iterator[Session]:
     provider = app.dependency_overrides.get(get_db_session, get_db_session)
     gen = provider()
     try:
@@ -48,7 +48,9 @@ except ImportError:
             self.name = name
             self.tools: dict[str, Callable[..., Any]] = {}
 
-        def tool(self, name: str | None = None, description: str | None = None):
+        def tool(
+            self, name: str | None = None, description: str | None = None
+        ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
             def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
                 tool_name = name or fn.__name__
                 self.tools[tool_name] = fn

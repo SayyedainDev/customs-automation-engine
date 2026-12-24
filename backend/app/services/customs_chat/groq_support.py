@@ -33,7 +33,7 @@ from app.services.structured_extraction_service import (
 logger = logging.getLogger(__name__)
 
 _T = TypeVar("_T")
-_MAX_SHORT_RATE_LIMIT_SLEEP_SECONDS = 12.0
+_MAX_SHORT_RATE_LIMIT_SLEEP_SECONDS = 30.0
 
 
 def get_groq_client() -> Groq:

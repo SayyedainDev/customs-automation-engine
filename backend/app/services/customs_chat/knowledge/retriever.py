@@ -37,7 +37,7 @@ _NO_GATE = 0.0
 #: How many reranked candidates each query variant contributes before fusion.
 _CANDIDATES_PER_QUERY = 30
 #: Per-passage prompt budget so 6 citations stay well inside Groq Free Tier TPM.
-_MAX_PROMPT_EXCERPT_CHARS = 2200
+_MAX_PROMPT_EXCERPT_CHARS = 1600
 _VARIANT_RRF_K = 20
 
 _QUESTION_STOPWORDS = frozenset(
