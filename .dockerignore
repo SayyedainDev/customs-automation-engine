@@ -8,6 +8,7 @@ synthetic_factory/**
 !synthetic_factory/error_quantity_mismatch/**
 
 backend/.env
+backend/.local
 backend/.venv
 backend/venv
 backend/env

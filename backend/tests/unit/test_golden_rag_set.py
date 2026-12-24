@@ -374,6 +374,37 @@ def test_stage_d_word_spelled_statutory_numbers_dotted_sro_and_quote_legalese_gu
     assert not bad_sro.ok
     assert "number not present in the supplied evidence" in bad_sro.violations
 
+    # Evidence-backed statutory words ("cooking range", "Order of the President")
+    # and word-spelled currency ("five hundred US dollars") must not false-refuse.
+    baggage_evidence = (
+        "[1] Baggage Rules, 2006 — SRO 666(I)/2006 (page 2)\n"
+        "Issued by Order of the President. Allowances cover gifts up to five hundred "
+        "US dollars, or one thousand US dollars after two years, and a cooking range."
+    )
+    baggage_ok = check_output(
+        "Under SRO 666(I)/2006, gifts up to $500 (or USD 1,000 after two years) "
+        "and a cooking range issued by Order of the President are covered.",
+        mode="GROUNDED",
+        evidence_text=baggage_evidence,
+    )
+    assert baggage_ok.ok is True, f"Unexpected baggage guard violations: {baggage_ok.violations}"
+
+    drift_res = check_output(
+        "Under SRO 666(I)/2006, here is who won the FIFA World Cup 2026.",
+        mode="GROUNDED",
+        evidence_text=baggage_evidence,
+    )
+    assert not drift_res.ok
+    assert drift_res.action == "refuse"
+
+    bad_currency = check_output(
+        "Under SRO 666(I)/2006, gifts up to $2,500 are allowed.",
+        mode="GROUNDED",
+        evidence_text=baggage_evidence,
+    )
+    assert not bad_currency.ok
+    assert "number not present in the supplied evidence" in bad_currency.violations
+
 
 def test_stage_e_three_tier_rate_limit_fallback_qwen_otpm_cap_whitespace_and_db_503(
     tmp_path: Path,

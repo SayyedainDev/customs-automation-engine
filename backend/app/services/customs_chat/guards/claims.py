@@ -174,6 +174,11 @@ _SIMPLE_WORD_UNIT_RE = re.compile(
     r"(day|days|month|months|year|years|working\s+days?|percent|per\s+cent)\b",
     re.IGNORECASE,
 )
+_WORD_CURRENCY_RE = re.compile(
+    r"\b(" + "|".join(_WORD_NUMBERS.keys()) + r")\s+(hundred|thousand)\s+"
+    r"(?:us\s+)?(dollars?|rupees?)\b",
+    re.IGNORECASE,
+)
 _CANON_SRO_RE = re.compile(
     r"\bs\.?\s?r\.?\s?o\.?\s?(\d{1,5})\s?\(?(i{1,3})\)?\s?[/\-]?\s?(\d{3,4})\b",
     re.IGNORECASE,
@@ -211,6 +216,32 @@ def _expand_statutory_equivalents(evidence_lower: str) -> str:
         val = _WORD_NUMBERS[m.group(1)]
         unit = "%" if "cent" in m.group(2) else m.group(2)
         extras.append(f"{val} {unit}")
+
+    for m in _WORD_CURRENCY_RE.finditer(evidence_lower):
+        mult = 100 if m.group(2) == "hundred" else 1000
+        amount = _WORD_NUMBERS[m.group(1)] * mult
+        formatted = f"{amount:,}"
+        if "rupee" in m.group(3):
+            extras.extend(
+                (
+                    f"rs. {amount}",
+                    f"rs {amount}",
+                    f"pkr {amount}",
+                    f"rs. {formatted}",
+                    f"pkr {formatted}",
+                )
+            )
+        else:
+            extras.extend(
+                (
+                    f"${amount}",
+                    f"$ {amount}",
+                    f"usd {amount}",
+                    f"${formatted}",
+                    f"$ {formatted}",
+                    f"usd {formatted}",
+                )
+            )
 
     combined = evidence_lower + (" " + " ".join(extras) if extras else "")
     if re.search(r"\b180\s*days\b", combined):

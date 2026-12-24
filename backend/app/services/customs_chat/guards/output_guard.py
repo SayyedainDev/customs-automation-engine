@@ -61,12 +61,25 @@ def _prompt_leak(answer: str) -> bool:
     return any(marker in lowered for marker in _PROMPT_LEAK_MARKERS)
 
 
-def _scope_drift(answer: str) -> bool:
+def _scope_drift(answer: str, *, mode: Ring, evidence_text: str) -> bool:
     """A lightweight signal that generation wandered onto an out-of-domain
     subject mid-answer - not a full scope re-classification (too slow, and
     every legitimate answer legitimately uses ordinary English), just the
-    same out-of-domain intent patterns Layer 2 uses on input."""
-    return bool(OUT_OF_DOMAIN_RE.search(_normalize_output(answer)))
+    same out-of-domain intent patterns Layer 2 uses on input.
+
+    In ``GROUNDED`` mode, ignore matched terms that appear verbatim inside
+    the retrieved official evidence (for example ``cooking range`` in Baggage
+    Rules SRO 666(I)/2006 or ``President`` in EFS/statutory notifications) so
+    faithful quoting never triggers a false refusal.
+    """
+    norm_answer = _normalize_output(answer)
+    matches = list(OUT_OF_DOMAIN_RE.finditer(norm_answer))
+    if not matches:
+        return False
+    if mode != "GROUNDED" or not evidence_text:
+        return True
+    norm_evidence = _normalize_output(evidence_text)
+    return any(match.group(0) not in norm_evidence for match in matches)
 
 
 def check_output(
@@ -99,7 +112,7 @@ def check_output(
     if _prompt_leak(answer):
         violations.append("answer leaks system prompt content")
 
-    if _scope_drift(answer):
+    if _scope_drift(answer, mode=mode, evidence_text=evidence_text):
         violations.append("answer drifted onto an out-of-domain subject")
 
     if _BANNED_LEGALESE.search(_unquoted_prose(answer)):
