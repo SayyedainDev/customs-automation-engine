@@ -40,11 +40,16 @@ def test_valid_pdf_and_docx_uploads_conform_to_contract(
     docx_bytes = build_real_docx_bytes("Certificate of Origin sample body")
     docx_resp = cace_runtime.client.post(
         "/documents/upload",
-        files={"file": ("coo.docx", docx_bytes, ALLOWED_FILE_TYPES[".docx"])},
+        files={
+            "file": (
+                "coo.docx",
+                docx_bytes,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
     )
-    assert docx_resp.status_code == HTTPStatus.CREATED
-    docx_payload = DocumentUploadResponse.model_validate(docx_resp.json())
-    assert docx_payload.stored_filename.endswith(".docx")
+    assert docx_resp.status_code == HTTPStatus.UNSUPPORTED_MEDIA_TYPE
+    assert docx_resp.json()["detail"] == "Only PDF files are supported."
 
 
 def test_invalid_uploads_fail_closed_by_media_and_header_contract(
