@@ -43,7 +43,7 @@ For each phase:
 4. Tick the box in `docs/FIX_PLAN.md` (one-line summary + any measured numbers), then STOP and wait for "go" (or "go through P<n>"). If a phase turns out to be already satisfied, say so, tick it and continue without waiting.
 
 ## 6. Roadmap
-- [ ] P0 Ship the finished branch (S)
+- [x] P0 Ship the finished branch (S) — merged `2c99da9` (`pre-workflow-audit` tag at `21a17a9`, 5 workflow-audit fixes already on `main` at `8956288`, added `GET /api/health` exposing `RENDER_GIT_COMMIT`); gates: 1,516 pytest, 7 vitest, ruff, mypy 0 errors/195 files, spx, tsc+vite build; live checks 1–5 pass (HITL Rev 1→Rev 2, Ask CACE, shipment assistant, PDF PNG 70,238 B); live golden RAG: 10/14 raw (13/14 NFKC-normalized — 3 hits used `\u202f`, `P1` missed `180 days` Personal Baggage half).
 - [ ] P1 Foundations: migrations, settings, health (S; skip whatever already exists)
 - [ ] P2 `.docx` consistency (S)
 - [ ] P3 Persistent PDF storage (M)
@@ -66,6 +66,12 @@ Why: five fixes exist only on `fix/full-workflow-audit`; production still runs 2
 6. Write a rollback recipe in `docs/FIX_PLAN.md` (Render's "roll back to previous deploy" and `git revert -m 1 <merge-sha>`).
 Warn me: this redeploy wipes Render's local disk, so previews of already-uploaded PDFs will 404 until P3. That is expected.
 Not touching: any new feature. Milestone: the live site serves the new commit and the checklist passes.
+
+**Phase 0 Rollback Recipe**
+- **Option A — Fastest (Render Dashboard):** Open Render Dashboard → `cace-customs-engine` → **Deploys** → pick the deploy for commit `21a17a9` (tag `pre-workflow-audit`) → **Rollback to this deploy**.
+- **Option B — Git Revert (no force-push, keeps full history):**
+  - Undo Phase 0 merge commit only: `git checkout main && git revert -m 1 2c99da92ccdebbe18c424d94aebcb00dd5f74789 && git push origin main`
+  - Roll all the way back to before `fix/full-workflow-audit`: `git checkout main && git revert --no-commit pre-workflow-audit..HEAD && git commit -m "revert: roll back to pre-workflow-audit" && git push origin main`
 
 ### PHASE 1 — Foundations (S; skip what exists) [Backend][DevOps]
 Why: auth, storage and the job queue all change the schema and add configuration; do the plumbing once, safely.
