@@ -353,6 +353,7 @@ class CustomsAuditService:
                 "consensus_result": report_state.get("consensus_result"),
                 "user_report": user_report,
             }
+            self._index_workflow_documents(db, workflow, report_state)
         else:
             workflow.status = state.get("workflow_status") or workflow.status
             workflow.current_node = snapshot.next[0] if snapshot.next else "completed"
@@ -382,67 +383,7 @@ class CustomsAuditService:
                         workflow.id,
                         exc_info=True,
                     )
-                if workflow.invoice_document_id is not None:
-                    try:
-                        from app.services.assistant.shipment_indexer import (
-                            index_shipment_documents,
-                        )
-
-                        docs_to_index: list[tuple[UUID, str]] = [
-                            (workflow.invoice_document_id, "commercial_invoice")
-                        ]
-                        seen_doc_ids: set[UUID] = {workflow.invoice_document_id}
-                        if (
-                            workflow.packing_list_document_id is not None
-                            and workflow.packing_list_document_id not in seen_doc_ids
-                        ):
-                            docs_to_index.append(
-                                (workflow.packing_list_document_id, "packing_list")
-                            )
-                            seen_doc_ids.add(workflow.packing_list_document_id)
-                        extraction_payload = report_state.get("extraction_result") or {}
-                        for supp in extraction_payload.get("supporting_documents") or []:
-                            if not isinstance(supp, dict):
-                                continue
-                            if not supp.get("uploaded"):
-                                continue
-                            if supp.get("state") not in {
-                                "type_verified",
-                                "fields_verified",
-                                "shipment_matched",
-                            }:
-                                continue
-                            raw_doc_id = supp.get("document_id")
-                            if not raw_doc_id:
-                                continue
-                            try:
-                                supp_uuid = (
-                                    raw_doc_id
-                                    if isinstance(raw_doc_id, UUID)
-                                    else UUID(str(raw_doc_id))
-                                )
-                            except (ValueError, TypeError):
-                                continue
-                            if supp_uuid in seen_doc_ids:
-                                continue
-                            seen_doc_ids.add(supp_uuid)
-                            doc_type = str(
-                                supp.get("canonical_document_type")
-                                or supp.get("claimed_document_type")
-                                or "supporting_document"
-                            )
-                            docs_to_index.append((supp_uuid, doc_type))
-                        index_shipment_documents(
-                            db,
-                            shipment_id=workflow.invoice_document_id,
-                            documents=docs_to_index,
-                        )
-                    except Exception:
-                        logger.warning(
-                            "Shipment document chunk indexing failed for workflow %s",
-                            workflow.id,
-                            exc_info=True,
-                        )
+                self._index_workflow_documents(db, workflow, report_state)
 
         deterministic = report_state.get("deterministic_compliance_result") or {}
         workflow.deterministic_status = deterministic.get("overall_status")
@@ -467,6 +408,74 @@ class CustomsAuditService:
                 )
             )
         db.commit()
+
+    @staticmethod
+    def _index_workflow_documents(
+        db: Session, workflow: CustomsAuditWorkflow, report_state: dict[str, Any]
+    ) -> None:
+        """Best-effort chunk indexing for shipment-scoped assistant lookup."""
+        if workflow.invoice_document_id is None:
+            return
+        try:
+            from app.services.assistant.shipment_indexer import (
+                index_shipment_documents,
+            )
+
+            docs_to_index: list[tuple[UUID, str]] = [
+                (workflow.invoice_document_id, "commercial_invoice")
+            ]
+            seen_doc_ids: set[UUID] = {workflow.invoice_document_id}
+            if (
+                workflow.packing_list_document_id is not None
+                and workflow.packing_list_document_id not in seen_doc_ids
+            ):
+                docs_to_index.append(
+                    (workflow.packing_list_document_id, "packing_list")
+                )
+                seen_doc_ids.add(workflow.packing_list_document_id)
+            extraction_payload = report_state.get("extraction_result") or {}
+            for supp in extraction_payload.get("supporting_documents") or []:
+                if not isinstance(supp, dict):
+                    continue
+                if not supp.get("uploaded"):
+                    continue
+                if supp.get("state") not in {
+                    "type_verified",
+                    "fields_verified",
+                    "shipment_matched",
+                }:
+                    continue
+                raw_doc_id = supp.get("document_id")
+                if not raw_doc_id:
+                    continue
+                try:
+                    supp_uuid = (
+                        raw_doc_id
+                        if isinstance(raw_doc_id, UUID)
+                        else UUID(str(raw_doc_id))
+                    )
+                except (ValueError, TypeError):
+                    continue
+                if supp_uuid in seen_doc_ids:
+                    continue
+                seen_doc_ids.add(supp_uuid)
+                doc_type = str(
+                    supp.get("canonical_document_type")
+                    or supp.get("claimed_document_type")
+                    or "supporting_document"
+                )
+                docs_to_index.append((supp_uuid, doc_type))
+            index_shipment_documents(
+                db,
+                shipment_id=workflow.invoice_document_id,
+                documents=docs_to_index,
+            )
+        except Exception:
+            logger.warning(
+                "Shipment document chunk indexing failed for workflow %s",
+                workflow.id,
+                exc_info=True,
+            )
 
     def _sync_events(self, db: Session, workflow_id: UUID, events: list[dict[str, Any]]) -> None:
         existing = (

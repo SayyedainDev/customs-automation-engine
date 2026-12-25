@@ -24,6 +24,29 @@ def _first_item(extraction: dict, key: str) -> dict:
     return {}
 
 
+def _extract_items_summary(items: object) -> list[dict]:
+    if not isinstance(items, list):
+        return []
+    summary: list[dict] = []
+    for index, raw in enumerate(items, start=1):
+        if not isinstance(raw, dict):
+            continue
+        summary.append(
+            {
+                "line_number": _field_value(raw.get("line_number")) or index,
+                "product_name": _field_value(raw.get("product_name")),
+                "pct_code": _field_value(raw.get("pct_code")),
+                "quantity": _field_value(raw.get("quantity")),
+                "unit": _field_value(raw.get("unit")),
+                "unit_price": _field_value(raw.get("unit_price")),
+                "line_total": _field_value(raw.get("line_total")),
+                "net_weight": _field_value(raw.get("net_weight")),
+                "gross_weight": _field_value(raw.get("gross_weight")),
+            }
+        )
+    return summary
+
+
 def _flatten_extraction_slot(data: dict, slot: str) -> dict:
     profile = data.get(slot)
     if not isinstance(profile, dict):
@@ -31,36 +54,95 @@ def _flatten_extraction_slot(data: dict, slot: str) -> dict:
     extraction = profile.get("extraction")
     if not isinstance(extraction, dict):
         return {}
-    flattened = {
+    flattened: dict = {
         name: _field_value(value)
         for name, value in extraction.items()
         if isinstance(value, dict) and "value" in value
     }
     if slot == "phase_2c_commercial_invoice":
+        raw_items = extraction.get("line_items")
+        invoice_summary = _extract_items_summary(raw_items)
         item = _first_item(extraction, "line_items")
         flattened.update(
             {
                 "invoice_total": flattened.get("invoice_total"),
                 "invoice_currency": flattened.get("currency"),
+                "invoice_line_items": invoice_summary,
+                "line_items_summary": invoice_summary,
                 "pct_code": _field_value(item.get("pct_code")),
                 "product_name": _field_value(item.get("product_name")),
                 "quantity": _field_value(item.get("quantity")),
                 "quantity_unit": _field_value(item.get("unit")),
                 "unit_price": _field_value(item.get("unit_price")),
                 "invoice_gross_weight": _field_value(item.get("gross_weight")),
+                "invoice_net_weight": _field_value(item.get("net_weight")),
+                "declared_gross_weight": flattened.get("declared_gross_weight_total"),
+                "declared_net_weight": flattened.get("declared_net_weight_total"),
             }
         )
     elif slot == "phase_2c_packing_list":
+        raw_items = extraction.get("items")
+        packing_summary = _extract_items_summary(raw_items)
         item = _first_item(extraction, "items")
         flattened.update(
             {
+                "packing_items": packing_summary,
                 "packing_quantity": _field_value(item.get("quantity")),
                 "packing_quantity_unit": _field_value(item.get("unit")),
                 "packing_gross_weight": _field_value(item.get("gross_weight")),
                 "packing_net_weight": _field_value(item.get("net_weight")),
+                "packing_declared_gross_weight": flattened.get(
+                    "declared_gross_weight_total"
+                ),
+                "packing_declared_net_weight": flattened.get(
+                    "declared_net_weight_total"
+                ),
             }
         )
     return flattened
+
+
+def _overlay_user_report_data(data: dict, workflow: CustomsAuditWorkflow | None) -> None:
+    """Overlay authoritative post-correction fields from ``user_report``."""
+    if workflow is None or not isinstance(workflow.final_report, dict):
+        return
+    user_report = workflow.final_report.get("user_report")
+    if not isinstance(user_report, dict):
+        return
+
+    summary = user_report.get("shipment_summary")
+    if isinstance(summary, dict):
+        mapping = (
+            ("total_invoice_value", "invoice_total"),
+            ("currency", "invoice_currency"),
+            ("buyer", "buyer_name"),
+            ("exporter", "exporter_name"),
+            ("destination", "destination_country"),
+            ("invoice_number", "invoice_number"),
+            ("declared_gross_weight", "declared_gross_weight"),
+            ("declared_net_weight", "declared_net_weight"),
+        )
+        for src_key, dst_key in mapping:
+            val = summary.get(src_key)
+            if val is not None and val != "":
+                data[dst_key] = val
+
+    report_lines = _extract_items_summary(user_report.get("line_items"))
+    if report_lines:
+        data["line_items_summary"] = report_lines
+        first = report_lines[0]
+        if first.get("pct_code") is not None:
+            data["pct_code"] = first["pct_code"]
+        if first.get("product_name") is not None:
+            data["product_name"] = first["product_name"]
+        if first.get("quantity") is not None:
+            data["quantity"] = first["quantity"]
+        if first.get("unit") is not None:
+            data["quantity_unit"] = first["unit"]
+        if first.get("net_weight") is not None:
+            data["invoice_net_weight"] = first["net_weight"]
+        if first.get("gross_weight") is not None:
+            data["invoice_gross_weight"] = first["gross_weight"]
 
 
 def _get_shipment_structured_data(
@@ -76,7 +158,7 @@ def _get_shipment_structured_data(
     else:
         # Fallback to the commercial invoice document itself if workflow hasn't started
         doc_ids.append(shipment_id)
-        
+
     for doc_id in doc_ids:
         doc = db.get(DocumentUploadRecord, doc_id)
         if doc and doc.structured_data:
@@ -89,6 +171,7 @@ def _get_shipment_structured_data(
             data.update(
                 _flatten_extraction_slot(doc.structured_data, "phase_2c_packing_list")
             )
+    _overlay_user_report_data(data, workflow)
     return data
 
 
@@ -114,10 +197,57 @@ def _audit_revision(workflow: CustomsAuditWorkflow | None) -> int | None:
 def _frozen_checks(workflow: CustomsAuditWorkflow | None) -> list[dict]:
     if workflow is None or not isinstance(workflow.final_report, dict):
         return []
+    revisions = workflow.final_report.get("audit_revisions")
+    if isinstance(revisions, list) and revisions:
+        latest = revisions[-1]
+        if isinstance(latest, dict):
+            rev_checks = (latest.get("broker_report") or {}).get(
+                "deterministic_check_results"
+            )
+            if isinstance(rev_checks, list) and rev_checks:
+                return rev_checks
     checks = (workflow.final_report.get("broker_findings") or {}).get(
         "deterministic_check_results"
     )
     return checks if isinstance(checks, list) else []
+
+
+def _user_report(workflow: CustomsAuditWorkflow | None) -> dict:
+    if workflow is None or not isinstance(workflow.final_report, dict):
+        return {}
+    report = workflow.final_report.get("user_report")
+    return report if isinstance(report, dict) else {}
+
+
+def _format_missing_documents(user_report: dict) -> list[str]:
+    names: list[str] = []
+    for doc in user_report.get("documents_to_obtain") or []:
+        if isinstance(doc, dict) and doc.get("document"):
+            label = str(doc["document"]).strip()
+            if label and label not in names:
+                names.append(label)
+    if not names:
+        problems = user_report.get("problems") or {}
+        if isinstance(problems, dict):
+            for msg in problems.get("missing_documents") or []:
+                text = str(msg).strip()
+                if text and text not in names:
+                    names.append(text)
+    return names
+
+
+def _flatten_report_problems(user_report: dict) -> list[str]:
+    problems = user_report.get("problems") or {}
+    if not isinstance(problems, dict):
+        return []
+    items: list[str] = []
+    for bucket_items in problems.values():
+        if isinstance(bucket_items, list):
+            for entry in bucket_items:
+                text = str(entry).strip()
+                if text and text not in items:
+                    items.append(text)
+    return items
 
 
 def _packing_item_value(
@@ -246,23 +376,34 @@ def answer_shipment_question(db: Session, shipment_id: UUID, question: str, conv
             answer = "The audit workflow has not been started yet. Please start the agent audit first."
         else:
             frozen_status = _frozen_status(workflow)
+            user_report = _user_report(workflow)
             q = question.casefold()
             if "which documents were checked" in q:
                 document_names = ["Commercial Invoice"]
                 if workflow.packing_list_document_id:
                     document_names.append("Packing List")
-                supporting = (
-                    ((workflow.final_report or {}).get("user_report") or {}).get(
-                        "supporting_documents"
-                    )
-                    or []
-                )
+                supporting = user_report.get("supporting_documents") or []
                 document_names.extend(
                     str(item.get("required_document_type"))
                     for item in supporting
                     if item.get("uploaded") == "Yes"
                 )
                 answer = "The frozen audit checked: " + ", ".join(document_names) + "."
+            elif "missing" in q:
+                missing_docs = _format_missing_documents(user_report)
+                if missing_docs:
+                    answer = (
+                        f"The shipment audit status is currently "
+                        f"{frozen_status.upper()}. Missing or outstanding documents: "
+                        + "; ".join(missing_docs)
+                        + "."
+                    )
+                else:
+                    answer = (
+                        f"The shipment audit status is currently "
+                        f"{frozen_status.upper()}. No missing supporting documents "
+                        "were listed in the frozen audit report."
+                    )
             else:
                 answer = (
                     f"The shipment audit status is currently "
@@ -283,27 +424,53 @@ def answer_shipment_question(db: Session, shipment_id: UUID, question: str, conv
                             if item.get("message")
                         )
                         answer += f" The recorded reasons are: {reasons}"
-            
-            # Load the latest checks from the audit report event if available
+
+            # Load the latest checks from legacy audit_report_generated events
+            # first (for test/legacy compatibility), then fall back to the real
+            # LangGraph frozen checks and user_report problems.
             events = db.execute(
                 select(CustomsAuditEvent)
                 .where(CustomsAuditEvent.workflow_id == workflow.id)
                 .order_by(CustomsAuditEvent.created_at.desc())
             ).scalars().all()
-            
-            failed_checks = []
+
+            failed_checks: list[dict] = []
             for e in events:
                 if e.event_type == "audit_report_generated":
                     report = (e.event_payload or {}).get("report", {})
                     checks = report.get("checks", [])
-                    failed_checks = [c for c in checks if c.get("status") in ["failed", "manual_review"]]
+                    failed_checks = [
+                        c for c in checks if c.get("status") in ["failed", "manual_review"]
+                    ]
                     break
-                    
+
+            if not failed_checks:
+                failed_checks = [
+                    c
+                    for c in _frozen_checks(workflow)
+                    if c.get("status") in ("failed", "manual_review")
+                ]
+
             if failed_checks:
                 answer += "\n\nThe following checks require attention:\n"
                 for c in failed_checks:
-                    answer += f"- {c.get('check_name')}: {c.get('message')}\n"
-                    
+                    label = c.get("check_name") or c.get("check_id") or "Check"
+                    msg = c.get("message") or c.get("status") or ""
+                    answer += f"- {label}: {msg}\n"
+            elif "missing" not in q:
+                problem_lines = _flatten_report_problems(user_report)
+                if problem_lines:
+                    answer += "\n\nThe following issues were flagged:\n"
+                    for line in problem_lines:
+                        answer += f"- {line}\n"
+
+            if any(term in q for term in ("why", "correct", "wrong", "should i do")):
+                next_actions = user_report.get("required_actions") or []
+                if isinstance(next_actions, list) and next_actions:
+                    answer += "\nRecommended actions:\n"
+                    for action in next_actions:
+                        answer += f"- {action}\n"
+
             sources.append(
                 SourceSchema(
                     source_kind="frozen_audit",
@@ -329,6 +496,27 @@ def answer_shipment_question(db: Session, shipment_id: UUID, question: str, conv
             if val:
                 answer = f"The buyer is {val}."
                 sources.append(SourceSchema(source_kind="structured_extraction", display_name="Commercial Invoice Data"))
+        elif "exporter" in q:
+            val = structured_data.get("exporter_name")
+            if val:
+                answer = f"The exporter is {val}."
+                sources.append(SourceSchema(source_kind="structured_extraction", display_name="Commercial Invoice Data"))
+            else:
+                answer = "The exporter was not found in the structured data."
+        elif "destination" in q:
+            val = structured_data.get("destination_country")
+            if val:
+                answer = f"The destination country is {val}."
+                sources.append(SourceSchema(source_kind="structured_extraction", display_name="Commercial Invoice Data"))
+            else:
+                answer = "The destination country was not found in the structured data."
+        elif "invoice number" in q:
+            val = structured_data.get("invoice_number")
+            if val:
+                answer = f"The invoice number is {val}."
+                sources.append(SourceSchema(source_kind="structured_extraction", display_name="Commercial Invoice Data"))
+            else:
+                answer = "The invoice number was not found in the structured data."
         elif "packing list" in q and "gross weight" in q:
             val = structured_data.get("packing_gross_weight")
             if val is None:
@@ -366,22 +554,112 @@ def answer_shipment_question(db: Session, shipment_id: UUID, question: str, conv
                     )
             else:
                 answer = "The packing-list gross weight was not found in structured data."
-        elif "pct code" in q:
-            val = structured_data.get("pct_code")
-            if val:
-                answer = f"The extracted PCT code is {str(val).replace('.', '')}."
+        elif "gross weight" in q:
+            val = (
+                structured_data.get("packing_gross_weight")
+                or structured_data.get("declared_gross_weight")
+                or structured_data.get("invoice_gross_weight")
+                or structured_data.get("packing_declared_gross_weight")
+            )
+            if val is None:
+                val = _packing_item_value(db, workflow, "gross_weight")
+            if val is None:
+                val = _frozen_document_evidence_value(
+                    workflow,
+                    check_id="item_gross_weight_match",
+                    document_type="Packing list",
+                )
+            if val is not None:
+                answer = f"The gross weight is {val} KG."
                 sources.append(
                     SourceSchema(
                         source_kind="structured_extraction",
-                        display_name="Commercial Invoice Data",
+                        display_name="Shipment Structured Data",
                     )
                 )
+            else:
+                answer = "The gross weight was not found in the structured data."
+        elif "net weight" in q:
+            val = (
+                structured_data.get("packing_net_weight")
+                or structured_data.get("declared_net_weight")
+                or structured_data.get("invoice_net_weight")
+                or structured_data.get("packing_declared_net_weight")
+            )
+            if val is None:
+                val = _packing_item_value(db, workflow, "net_weight")
+            if val is None:
+                val = _frozen_document_evidence_value(
+                    workflow,
+                    check_id="item_net_weight_match",
+                    document_type="Packing list",
+                )
+            if val is not None:
+                answer = f"The net weight is {val} KG."
+                sources.append(
+                    SourceSchema(
+                        source_kind="structured_extraction",
+                        display_name="Shipment Structured Data",
+                    )
+                )
+            else:
+                answer = "The net weight was not found in the structured data."
+        elif "pct code" in q:
+            line_items = structured_data.get("line_items_summary") or []
+            if len(line_items) > 1:
+                parts = [
+                    f"Line {item.get('line_number')} ({item.get('product_name') or 'Item'}): {str(item.get('pct_code')).replace('.', '')}"
+                    for item in line_items
+                    if item.get("pct_code")
+                ]
+                if parts:
+                    answer = "The extracted PCT codes are: " + "; ".join(parts) + "."
+                    sources.append(
+                        SourceSchema(
+                            source_kind="structured_extraction",
+                            display_name="Commercial Invoice Data",
+                        )
+                    )
+                else:
+                    answer = "No PCT codes were found in the structured data."
+            else:
+                val = structured_data.get("pct_code")
+                if val:
+                    answer = f"The extracted PCT code is {str(val).replace('.', '')}."
+                    sources.append(
+                        SourceSchema(
+                            source_kind="structured_extraction",
+                            display_name="Commercial Invoice Data",
+                        )
+                    )
+                else:
+                    answer = "The PCT code was not found in the structured data."
         elif "quantity" in q:
-            val = structured_data.get("quantity")
-            unit = structured_data.get("quantity_unit", "")
-            if val:
-                answer = f"The quantity is {val} {unit}."
-                sources.append(SourceSchema(source_kind="structured_extraction", display_name="Extracted Data"))
+            line_items = structured_data.get("line_items_summary") or []
+            if len(line_items) > 1:
+                parts = [
+                    f"Line {item.get('line_number')} ({item.get('product_name') or 'Item'}): {item.get('quantity')} {item.get('unit') or ''}".strip()
+                    for item in line_items
+                    if item.get("quantity") is not None
+                ]
+                if parts:
+                    answer = "The extracted quantities are: " + "; ".join(parts) + "."
+                    sources.append(
+                        SourceSchema(
+                            source_kind="structured_extraction",
+                            display_name="Extracted Data",
+                        )
+                    )
+                else:
+                    answer = "No quantities were found in the structured data."
+            else:
+                val = structured_data.get("quantity")
+                unit = structured_data.get("quantity_unit") or ""
+                if val is not None:
+                    answer = f"The quantity is {val} {unit}."
+                    sources.append(SourceSchema(source_kind="structured_extraction", display_name="Extracted Data"))
+                else:
+                    answer = "The quantity was not found in the structured data."
         elif "match" in q:
              # Look at audit result for mismatches
             if not workflow:
@@ -529,22 +807,66 @@ def answer_shipment_question(db: Session, shipment_id: UUID, question: str, conv
             )
             .order_by(CustomsAuditEvent.created_at.desc())
         ).scalars().all()
-        
-        revisions = [e for e in events if e.event_type == "audit_report_generated"]
-        if len(revisions) <= 1:
-            answer = "There is only one revision. No later correction revision exists."
-        else:
-            rev_num = len(revisions)
-            answer = f"Found {rev_num} revisions in the audit history. The latest revision changed the status."
-            
-        if events:
+
+        real_revisions: list[dict] = []
+        if workflow is not None and isinstance(workflow.final_report, dict):
+            history = (_user_report(workflow)).get("audit_revision_history")
+            if isinstance(history, list) and history:
+                real_revisions = [r for r in history if isinstance(r, dict)]
+            else:
+                raw_revs = workflow.final_report.get("audit_revisions")
+                if isinstance(raw_revs, list) and raw_revs:
+                    real_revisions = [r for r in raw_revs if isinstance(r, dict)]
+
+        if real_revisions:
+            rev_count = len(real_revisions)
+            if rev_count <= 1:
+                answer = "There is only one revision. No later correction revision exists."
+            else:
+                labels: list[str] = []
+                statuses: list[str] = []
+                for idx, rev in enumerate(real_revisions, start=1):
+                    rev_num = rev.get("revision_number") or idx
+                    status_label = rev.get("status_label") or (
+                        (rev.get("deterministic_result") or {}).get("overall_status")
+                        or "Unknown"
+                    )
+                    status_text = str(status_label).upper()
+                    labels.append(f"Revision {rev_num}: {status_text}")
+                    statuses.append(status_text)
+                progression = " -> ".join(labels)
+                outcome = (
+                    "The latest revision changed the status."
+                    if statuses[0] != statuses[-1]
+                    else "The latest revision retained the status."
+                )
+                answer = (
+                    f"Found {rev_count} revisions in the audit history ({progression}). "
+                    f"{outcome}"
+                )
             sources.append(
                 SourceSchema(
                     source_kind="frozen_audit",
                     display_name="Audit History",
-                    audit_revision_number=len(revisions)
+                    audit_revision_number=rev_count,
                 )
             )
+        else:
+            revisions = [e for e in events if e.event_type == "audit_report_generated"]
+            if len(revisions) <= 1:
+                answer = "There is only one revision. No later correction revision exists."
+            else:
+                rev_num = len(revisions)
+                answer = f"Found {rev_num} revisions in the audit history. The latest revision changed the status."
+
+            if events:
+                sources.append(
+                    SourceSchema(
+                        source_kind="frozen_audit",
+                        display_name="Audit History",
+                        audit_revision_number=len(revisions),
+                    )
+                )
         
     # Safety Check / Limitations
     limitations = [
