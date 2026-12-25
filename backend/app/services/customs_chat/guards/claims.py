@@ -307,6 +307,29 @@ def ungrounded_numbers(answer: str, evidence_text: str) -> list[str]:
     return ungrounded
 
 
+_REDACTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    _SRO_REF,
+    _SECTION_REF,
+    _TARIFF_CODE,
+    _CURRENCY,
+    _PERCENT,
+    _DURATION,
+)
+
+
+def redact_numeric_claims(text: str) -> str:
+    """Replace specific numeric/statutory spans with a neutral placeholder.
+
+    Used only when passing prior conversation history into ``GENERAL`` (no
+    sources) mode so the model cannot accidentally repeat figures/SROs from
+    an earlier grounded turn and trip ``general_mode_numbers``.
+    """
+    redacted = (text or "").replace("\u2011", "-").replace("\u2013", "-")
+    for pattern in _REDACTION_PATTERNS:
+        redacted = pattern.sub("[specific figure omitted]", redacted)
+    return redacted
+
+
 def general_mode_numbers(answer: str) -> list[str]:
     """Any specific-figure claim at all in a GENERAL-mode answer.
 

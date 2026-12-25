@@ -33,6 +33,7 @@ from app.services.customs_chat.generation.prompts import (
     ANSWER_SYSTEM_PROMPT_V1,
     build_answer_user_prompt,
 )
+from app.services.customs_chat.guards import claims
 from app.services.customs_chat.knowledge.retriever import format_citation_for_prompt
 
 
@@ -43,6 +44,7 @@ def generate_answer(
     history: str | None,
     mode: Ring,
     client: Groq | None = None,
+    retry_feedback: str | None = None,
 ) -> DraftAnswer:
     settings = get_settings()
     groq_client = client or groq_support.get_groq_client()
@@ -50,11 +52,17 @@ def generate_answer(
         format_citation_for_prompt(citation, index + 1)
         for index, citation in enumerate(evidence.citations)
     ]
+    effective_history = (
+        claims.redact_numeric_claims(history)
+        if mode == "GENERAL" and history
+        else history
+    )
     user_prompt = build_answer_user_prompt(
         standalone_question=understood.standalone_question,
-        history=history,
+        history=effective_history,
         numbered_passages=numbered_passages,
         evidence_band=evidence.band,
+        retry_feedback=retry_feedback,
     )
     candidate_models: list[str] = []
     for candidate in (

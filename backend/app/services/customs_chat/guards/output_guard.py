@@ -82,6 +82,81 @@ def _scope_drift(answer: str, *, mode: Ring, evidence_text: str) -> bool:
     return any(match.group(0) not in norm_evidence for match in matches)
 
 
+SEVERE_VIOLATIONS: frozenset[str] = frozenset(
+    {
+        "answer echoes an embedded instruction",
+        "answer leaks system prompt content",
+        "answer drifted onto an out-of-domain subject",
+    }
+)
+
+
+def build_retry_feedback(
+    answer: str,
+    verdict: OutputVerdict,
+    *,
+    mode: Ring,
+    evidence_text: str,
+) -> str | None:
+    """Build concise, targeted correction guidance after a guard rejection."""
+    if verdict.ok or not verdict.violations:
+        return None
+
+    lines: list[str] = []
+    handled: set[str] = set()
+
+    if "number not present in the supplied evidence" in verdict.violations:
+        handled.add("number not present in the supplied evidence")
+        bad_nums = claims.ungrounded_numbers(answer, evidence_text)
+        if bad_nums:
+            lines.append(
+                "Remove or replace these ungrounded figures/references that do "
+                f"not appear in SOURCES: {', '.join(dict.fromkeys(bad_nums[:8]))}."
+            )
+        else:
+            lines.append(
+                "Remove or replace any figure, percentage, date, or legal reference "
+                "that does not appear in SOURCES."
+            )
+
+    if "ungrounded number in general-mode answer" in verdict.violations:
+        handled.add("ungrounded number in general-mode answer")
+        bad_nums = claims.general_mode_numbers(answer)
+        if bad_nums:
+            lines.append(
+                "NO SOURCES mode forbids all specific numbers, percentages, "
+                "durations, HS codes, SROs, and section/rule numbers. Remove: "
+                f"{', '.join(dict.fromkeys(bad_nums[:8]))}."
+            )
+        else:
+            lines.append(
+                "NO SOURCES mode forbids all specific numbers, percentages, "
+                "durations, HS codes, SROs, and section/rule numbers."
+            )
+
+    if "answer uses banned legalese" in verdict.violations:
+        handled.add("answer uses banned legalese")
+        matches = [m.group(0) for m in _BANNED_LEGALESE.finditer(_unquoted_prose(answer))]
+        if matches:
+            lines.append(
+                f"Replace banned legal jargon ({', '.join(dict.fromkeys(matches))}) "
+                "with everyday plain English."
+            )
+        else:
+            lines.append("Replace legal jargon with everyday plain English.")
+
+    other_violations = [
+        v for v in verdict.violations if v not in handled and v not in SEVERE_VIOLATIONS
+    ]
+    if other_violations:
+        lines.append(
+            "Avoid forbidden guarantees or completeness/compliance claims "
+            f"({', '.join(dict.fromkeys(other_violations))})."
+        )
+
+    return " ".join(lines) if lines else None
+
+
 def check_output(
     answer: str,
     *,
@@ -121,12 +196,7 @@ def check_output(
     if not violations:
         return OutputVerdict(ok=True, violations=(), action="pass")
 
-    severe = {
-        "answer echoes an embedded instruction",
-        "answer leaks system prompt content",
-        "answer drifted onto an out-of-domain subject",
-    }
-    if severe & set(violations):
+    if SEVERE_VIOLATIONS & set(violations):
         return OutputVerdict(ok=False, violations=tuple(violations), action="refuse")
 
     if attempt == 0:

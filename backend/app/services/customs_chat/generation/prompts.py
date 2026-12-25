@@ -186,6 +186,7 @@ def build_answer_user_prompt(
     history: str | None,
     numbered_passages: list[str],
     evidence_band: str,
+    retry_feedback: str | None = None,
 ) -> str:
     """docs section 9.2. ``numbered_passages`` are already the final
     ``[1] document — reference (kind, currency)\\npassage`` strings; building
@@ -207,7 +208,13 @@ def build_answer_user_prompt(
         parts.append(
             "NO SOURCES were found for this question. Follow the no-sources "
             "rules: explain the concept generally, state no specific "
-            "Pakistani figures, and say where to confirm."
+            "Pakistani figures (do not repeat any numbers, percentages, "
+            "deadlines, HS codes, SRO numbers, or section/rule numbers even "
+            "if mentioned earlier in the conversation), and say where to confirm."
+        )
+    if retry_feedback:
+        parts.append(
+            "\nCORRECTION REQUIRED FROM PREVIOUS DRAFT:\n" + retry_feedback.strip()
         )
     return "\n".join(parts)
 

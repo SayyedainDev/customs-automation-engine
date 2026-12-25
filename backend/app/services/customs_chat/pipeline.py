@@ -488,6 +488,8 @@ def answer_customs_question(
     provider_unavailable = False
     guard_violations: list[str] = []
     downgraded_by_verifier = False
+    retry_feedback: str | None = None
+    severe_guard_failure = False
 
     for attempt in range(MAX_GENERATION_ATTEMPTS):
         emit_stage("answer_generation")
@@ -498,6 +500,7 @@ def answer_customs_question(
                 history=history_text,
                 mode=mode,
                 client=client,
+                retry_feedback=retry_feedback,
             )
         except (StructuredExtractionConfigurationError, StructuredExtractionProviderError) as exc:
             log_stage("pipeline.generation", error=str(exc)[:200])
@@ -544,10 +547,12 @@ def answer_customs_question(
                     mode = "GENERAL"
                     working_evidence = _no_evidence(working_evidence)
                     downgraded_by_verifier = True
+                    retry_feedback = None
                     continue
             break
 
         if out_verdict.action == "refuse":
+            severe_guard_failure = True
             draft = None
             break
 
@@ -555,11 +560,18 @@ def answer_customs_question(
             if mode == "GROUNDED" and settings.customs_chat_enable_ring2:
                 mode = "GENERAL"
                 working_evidence = _no_evidence(working_evidence)
+                retry_feedback = None
                 continue
             draft = None
             break
 
-        # action == "regenerate": loop again with the same mode.
+        # action == "regenerate": loop again with targeted feedback in the same mode.
+        retry_feedback = output_guard.build_retry_feedback(
+            draft.text,
+            out_verdict,
+            mode=mode,
+            evidence_text=evidence_text,
+        )
     else:
         draft = None
 
@@ -589,6 +601,9 @@ def answer_customs_question(
         )
 
     if draft is None:
+        preserve_evidence = (not severe_guard_failure) and (
+            evidence.band in ("STRONG", "WEAK")
+        )
         return _finalize(
             db,
             conversation_id=conversation.id,
@@ -596,14 +611,15 @@ def answer_customs_question(
             question=question,
             answer=chat_config.GUARD_REFUSAL_MESSAGE,
             mode="REFUSAL",
-            evidence_band="not_applicable",
+            evidence_band=evidence.band if preserve_evidence else "not_applicable",
             scope_intent=scope_verdict.intent,
-            citations=(),
+            citations=evidence.citations if preserve_evidence else (),
             disclaimer=None,
             latency_ms=latency_ms,
             guard_violations=tuple(guard_violations),
             model=None,
             prompt_version=None,
+            tariff_result=tariff_call if preserve_evidence else None,
             stages=tuple(stages),
         )
 
