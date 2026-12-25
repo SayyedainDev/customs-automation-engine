@@ -274,6 +274,8 @@ export interface WorkflowStatusResponse {
   created_at: string | null;
   completed_at: string | null;
   review_revision_id?: string | null;
+  invoice_document_id?: string | null;
+  packing_list_document_id?: string | null;
 }
 
 export interface WorkflowListResponse {

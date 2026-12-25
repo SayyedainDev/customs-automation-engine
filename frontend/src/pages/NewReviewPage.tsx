@@ -136,7 +136,9 @@ export function NewReviewPage() {
         </section>
       ) : null}
 
-      <DocumentReviewForm review={review} />
+      {review.compliance || !review.workflow ? (
+        <DocumentReviewForm review={review} />
+      ) : null}
 
       {review.compliance ? (
         <ComplianceReviewResult result={review.compliance} />
@@ -228,6 +230,8 @@ export function NewReviewPage() {
           events={review.events}
           busy={review.decisionBusy}
           uploadProgress={review.missingDocUploadProgress}
+          invoiceDocumentId={review.workflow.invoice_document_id}
+          packingListDocumentId={review.workflow.packing_list_document_id}
           onDecision={(action) => void review.submitDecision(action)}
           onCorrection={(action, fieldPath, originalValue, correctedValue, reason) =>
             void review.submitCorrection(

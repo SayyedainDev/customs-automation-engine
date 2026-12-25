@@ -34,6 +34,8 @@ class WorkflowStatusResponse(BaseModel):
     created_at: str | None = None
     completed_at: str | None = None
     review_revision_id: str | None = None
+    invoice_document_id: str | None = None
+    packing_list_document_id: str | None = None
 
 
 class WorkflowListResponse(BaseModel):

@@ -557,6 +557,16 @@ class CustomsAuditService:
                 if workflow.final_report
                 else None
             ),
+            "invoice_document_id": (
+                str(workflow.invoice_document_id)
+                if workflow.invoice_document_id
+                else None
+            ),
+            "packing_list_document_id": (
+                str(workflow.packing_list_document_id)
+                if workflow.packing_list_document_id
+                else None
+            ),
         }
 
 

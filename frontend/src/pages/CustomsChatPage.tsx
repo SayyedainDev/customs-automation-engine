@@ -269,6 +269,9 @@ export function CustomsChatPage() {
   const scrollAnchorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    abortRef.current?.abort();
+    setBusy(false);
+    setError(null);
     let active = true;
     const savedId =
       typeof window !== "undefined"
@@ -486,11 +489,13 @@ export function CustomsChatPage() {
         controller.signal,
       );
     } catch (err) {
+      if (controller.signal.aborted) return;
       patchAssistant({ streaming: false, failed: true });
       setError(
         err instanceof Error ? err.message : "The assistant could not be reached.",
       );
     } finally {
+      if (controller.signal.aborted) return;
       // Swap the client-generated placeholder id for the server's real
       // message_id (from the "meta" event), so feedback later references
       // the id the backend actually persisted.

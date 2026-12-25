@@ -335,7 +335,7 @@ export function PrepareExportPage() {
 
                 <div style={{ marginTop: "1rem" }}>
                   <button type="submit" className="button button--primary" disabled={busy}>
-                    {busy ? <Loader2 className="spin" size={16} /> : <CheckCircle2 size={16} />}
+                    {busy ? <Loader2 className="spinner" size={16} /> : <CheckCircle2 size={16} />}
                     {stale ? "Recheck required documents" : "Check required documents"}
                   </button>
                 </div>
