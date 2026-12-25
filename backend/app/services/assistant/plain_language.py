@@ -191,6 +191,12 @@ _ORDINAL_SOURCE_REFERENCE = re.compile(
 )
 
 
+#: Unicode narrow/non-breaking spaces and invisible joiners emitted by some
+#: LLMs (notably GPT-OSS: ``"1\u202f%"``, ``"SRO\u202f2486"``).
+_UNICODE_SPACES_RE = re.compile(r"[\u00a0\u2002\u2003\u2007\u2009\u202f]")
+_ZERO_WIDTH_STRIP_RE = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff]")
+
+
 def strip_evidence_references(text: str) -> str:
     """Remove a model's pointers into the prompt's numbered evidence list.
 
@@ -201,7 +207,10 @@ def strip_evidence_references(text: str) -> str:
     """
     if not text:
         return ""
-    cleaned = _EVIDENCE_MARKER_PHRASE.sub(" the indexed sources", text)
+    cleaned = _UNICODE_SPACES_RE.sub(" ", text)
+    cleaned = _ZERO_WIDTH_STRIP_RE.sub("", cleaned)
+    cleaned = cleaned.replace("\u2011", "-")
+    cleaned = _EVIDENCE_MARKER_PHRASE.sub(" the indexed sources", cleaned)
     cleaned = _EVIDENCE_MARKER.sub("", cleaned)
     cleaned = _LENTICULAR_CITATION.sub("", cleaned)
     cleaned = _ORDINAL_SOURCE_REFERENCE.sub("the indexed sources", cleaned)

@@ -50,6 +50,13 @@ _REFERENTIAL_WORDS = re.compile(
     re.IGNORECASE,
 )
 
+#: Multi-scheme comparison prompts benefit from query rewriting even on Turn 1
+#: so the retriever searches official terminology for BOTH schemes.
+_COMPARISON_WORDS = re.compile(
+    r"\b(compare|versus|vs\.?|difference\s+between|compared\s+to)\b",
+    re.IGNORECASE,
+)
+
 #: Above this length a question is more likely to bundle several asks
 #: together, which is exactly what the rewriter's multi-query expansion
 #: helps with - the shortcut below is for the common short, single-ask case.
@@ -66,6 +73,8 @@ def looks_already_standalone(question: str) -> bool:
     """
     text = (question or "").strip()
     if not text or len(text) > _STANDALONE_MAX_LENGTH:
+        return False
+    if _COMPARISON_WORDS.search(text):
         return False
     return not _REFERENTIAL_WORDS.search(text)
 
