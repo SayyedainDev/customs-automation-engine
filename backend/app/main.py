@@ -76,6 +76,7 @@ async def add_observability_headers(request: Request, call_next):
     return response
 
 app.include_router(health.router)
+app.include_router(health.api_router)
 app.include_router(documents.router)
 app.include_router(shipments.router, include_in_schema=False)
 app.include_router(structured_extraction.router)

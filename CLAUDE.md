@@ -288,3 +288,5 @@ Work is coordinated through Changes in the store `spx/local/coordination.md` dec
 - Frontend build: `npm --prefix frontend run build`
 - Test infra: `backend/cace_testing/` (`harnesses/`, `generators/`). Commits stay manual.
 <!-- /SPEC-TREE:shared product-commands -->
+
+Before starting work on CACE hardening or features, read docs/FIX_PLAN.md first.
