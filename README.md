@@ -1,8 +1,8 @@
 # CACE — Customs & Automated Compliance Engine
 
 [![CI](https://github.com/SayyedainDev/customs-automation-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/SayyedainDev/customs-automation-engine/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-1%2C515_passing-brightgreen)](.github/workflows/ci.yml)
-[![Typecheck](https://img.shields.io/badge/mypy-0_errors_(196_files)-blue)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/Tests-1%2C527_passing-brightgreen)](.github/workflows/ci.yml)
+[![Typecheck](https://img.shields.io/badge/mypy-0_errors_(195_files)-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
@@ -10,6 +10,13 @@
 ![React 18 & TypeScript](https://img.shields.io/badge/React_18-TypeScript_5.7-61DAFB?logo=react&logoColor=black)
 
 **Deterministic-first, fail-closed AI compliance engine for Pakistan textile export operations.**
+
+> **Live Portfolio Demo (no signup required):**
+> - **Operations Console:** https://cace-customs-engine.onrender.com/app/
+> - **Interactive API Docs (Swagger):** https://cace-customs-engine.onrender.com/docs
+> - **Health & Live Commit SHA:** https://cace-customs-engine.onrender.com/api/health
+>
+> *Hosted on Render Free Tier + Neon PostgreSQL 16. The first request after idle takes ~30–50s to wake up.*
 
 Pakistan textile exporters routinely face shipment holds from cross-document quantity/weight mismatches, missing statutory paperwork (Form-E, CPFTA Certificates of Origin, SBP deposits), and miscalculated compounding duties. Pure-LLM document pipelines fail in this domain: they hallucinate compliance verdicts, drift on financial arithmetic, and collapse under real provider rate limits.
 
@@ -21,8 +28,8 @@ Pakistan textile exporters routinely face shipment holds from cross-document qua
 
 | Dimension | Measured Result | Evidence |
 | --- | --- | --- |
-| **Automated Verification** | **1,515 passed**, 0 failed (1,509 backend/Spec Tree `pytest` + 6 `vitest` UI tests) | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
-| **Static Quality Gates** | **0 `mypy` errors** across 196 Python files; `ruff` clean; strict `tsc --noEmit && vite build` | [`pyproject.toml`](pyproject.toml) |
+| **Automated Verification** | **1,527 passed**, 0 failed (1,519 backend/Spec Tree `pytest` + 8 `vitest` UI tests) | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **Static Quality Gates** | **0 `mypy` errors** across 195 Python files; `ruff` clean; strict `tsc --noEmit && vite build` | [`pyproject.toml`](pyproject.toml) |
 | **Hybrid Extraction Efficiency** | **96.9%** (`31/32`) digital PDFs resolved locally at **0 tokens** (`0.004s` median); **87.8% token reduction** vs LLM-only (`7,187 → 874`) with **0** HTTP 429 failures | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) |
 | **Authoritative AI Safety** | Non-LLM compliance verdicts, Unicode NFKC/zero-width prompt-injection guards, SRO citation validation, immutable audit revisions, SHA-256 hash-chained audit ledger | [`SECURITY.md`](SECURITY.md), [`spx/15-authoritative-safety.pdr.md`](spx/15-authoritative-safety.pdr.md) |
 | **Zero-Key Reproducibility** | One-command Docker Compose auto-seeds **7,591 tariff lines** & **9,377 regulatory vectors** across **27 sources**, plus built-in 1-click sample shipments and zero-key CI (`GROQ_API_KEY` optional) | [`docker-compose.yml`](docker-compose.yml), [`bootstrap_runtime_data.py`](backend/scripts/bootstrap_runtime_data.py) |
@@ -158,6 +165,12 @@ Open **`http://localhost:8000/app/`** (Operations Console) or **`http://localhos
 2. Click **Clean Textile Export (PASS)** to load bundled invoice, packing list, Form-E, and Certificate of Origin PDFs — inspect the **100/100 Pre-Clearance Readiness score**, **FY2026–27 `Decimal` cascading duty breakdown**, **hybrid zero-token telemetry**, and **PDF provenance bounding-box viewer**.
 3. Click **Start another review** → **Pending Form-E & COO (HITL Upload)** → **Run agent audit** to see sound uploaded documents separated from external bank/TDAP paperwork (`70/100`), upload a supporting PDF inline during the durable **LangGraph** interrupt, and watch immutable **Revision 2** recompute.
 4. Click **Start another review** → **Quantity Mismatch (HITL Audit)** → **Run agent audit** to see high port-hold risk triage (`blocked_document_defect`), side-by-side PDF provenance highlighting (`100` vs `99`), CACE's fail-closed document-conflict protection, and JSON/PDF audit dossier export.
+
+### Demo Scope & Production Notes
+
+- **Open single-user demo mode (intentional):** Reviewers can explore every workflow in one click with no login wall. For multi-tenant production, add cookie-based JWT auth and scope every SQL table, stored object key, and `pgvector` query by `org_id`.
+- **Ephemeral demo disk:** Render's free container resets local disk on sleep/redeploy (the UI shows a friendly notice prompting a fresh sample load or re-upload). For durable production storage, back uploads with S3-compatible object storage (e.g., Neon Object Storage or Cloudflare R2).
+- **Scoped deterministic rules:** Compliance verdicts cover 17 validated textile PCT codes; general Q&A covers 27 official regulatory sources and exact lookup covers all 7,591 FY2025–26 tariff lines.
 5. Visit **`http://localhost:8000/app/prepare`** or **`http://localhost:8000/app/ask`** to explore pre-submission checklists and guarded Customs Chat grounded in the auto-indexed regulatory corpus.
 
 ### Option B — Local Development (Zero API Keys Required)

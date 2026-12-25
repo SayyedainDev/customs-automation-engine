@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import type { MultiLineShipmentResponse } from "../api/types";
 import { ComplianceReviewResult } from "../components/ComplianceReviewResult";
+import { PdfProvenanceViewer } from "../components/PdfProvenanceViewer";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatBytes, labelize } from "../lib/format";
 import { NewReviewPage } from "../pages/NewReviewPage";
@@ -235,6 +236,34 @@ describe("NewReviewPage deep-linked workflow view", () => {
     });
     await waitFor(() => {
       expect(screen.queryByText(/Documents needed to start/i)).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe("PdfProvenanceViewer expired demo file handling", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows friendly restart guidance when the stored PDF is missing", async () => {
+    vi.spyOn(api, "getDocumentPagePreview").mockRejectedValue(
+      new Error("The stored PDF could not be found."),
+    );
+
+    render(
+      <PdfProvenanceViewer
+        target={{
+          documentId: "missing-doc-1",
+          documentLabel: "Commercial Invoice",
+          pageNumber: 1,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/demo files reset after a server restart/i),
+      ).toBeInTheDocument();
     });
   });
 });

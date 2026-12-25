@@ -406,3 +406,36 @@ def test_document_service_respects_runtime_upload_dir_and_health_pings_checkpoin
     assert response.json() == {
         "detail": "The customs-audit workflow/checkpointer is unavailable."
     }
+
+
+def test_strip_evidence_references_normalizes_unicode_narrow_spaces() -> None:
+    from app.services.assistant.plain_language import strip_evidence_references
+
+    raw = (
+        "Put 1\u202f% under SRO\u202f2486(I)/2025.\n\n"
+        "Stay abroad 700\u00a0days (non\u2011breaking\u200b hyphen)."
+    )
+    cleaned = strip_evidence_references(raw)
+    assert "\u202f" not in cleaned
+    assert "\u00a0" not in cleaned
+    assert "\u2011" not in cleaned
+    assert "\u200b" not in cleaned
+    assert "1 %" in cleaned
+    assert "SRO 2486(I)/2025" in cleaned
+    assert "700 days (non-breaking hyphen)." in cleaned
+    assert "\n\n" in cleaned
+
+
+def test_comparison_question_triggers_query_rewriter() -> None:
+    from app.services.customs_chat.understanding.rewriter import (
+        looks_already_standalone,
+    )
+
+    assert (
+        looks_already_standalone(
+            "Compare the minimum days I must live abroad to bring a car under "
+            "Personal Baggage versus Transfer of Residence."
+        )
+        is False
+    )
+    assert looks_already_standalone("What is a bill of lading?") is True

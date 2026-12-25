@@ -8,8 +8,10 @@ from zipfile import ZipFile
 
 import pymupdf
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.main import app
+from app.models.documents import DocumentUploadRecord
 from app.services import document_service, document_upload_service
 from app.services.extraction.page_preview import locate_highlight_boxes
 
@@ -202,19 +204,37 @@ def test_pdf_page_preview_and_image_endpoints(
         == 404
     )
 
+    docx_bytes = _make_docx_bytes()
     docx_upload = client.post(
         "/documents/upload",
         files={
             "file": (
                 "notes.docx",
-                _make_docx_bytes(),
+                docx_bytes,
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             )
         },
     )
-    assert docx_upload.status_code == 201
-    docx_id = docx_upload.json()["document_id"]
-    assert client.get(f"/documents/uploads/{docx_id}/pages/1").status_code == 415
+    assert docx_upload.status_code == 415
+
+    # Also verify defence in depth on a legacy .docx database row.
+    legacy_docx_id = uuid4()
+    legacy_filename = f"{legacy_docx_id}.docx"
+    (tmp_path / legacy_filename).write_bytes(docx_bytes)
+    with Session(isolated_database) as seed_session:
+        seed_session.add(
+            DocumentUploadRecord(
+                id=legacy_docx_id,
+                original_filename="notes.docx",
+                stored_filename=legacy_filename,
+                file_extension=".docx",
+                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                size_bytes=len(docx_bytes),
+                status="uploaded",
+            )
+        )
+        seed_session.commit()
+    assert client.get(f"/documents/uploads/{legacy_docx_id}/pages/1").status_code == 415
 
     (tmp_path / upload.json()["stored_filename"]).unlink()
     assert client.get(f"/documents/uploads/{document_id}/pages/1").status_code == 404
