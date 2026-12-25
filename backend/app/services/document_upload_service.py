@@ -1,9 +1,7 @@
 import asyncio
-from io import BytesIO
 from pathlib import Path
 import re
 from uuid import UUID, uuid4
-from zipfile import BadZipFile, ZipFile, is_zipfile
 
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.exc import SQLAlchemyError
@@ -15,11 +13,6 @@ from app.schemas.documents import DocumentUploadResponse
 
 ALLOWED_FILE_TYPES = {
     ".pdf": "application/pdf",
-    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-}
-REQUIRED_DOCX_FILES = {
-    "[Content_Types].xml",
-    "word/document.xml",
 }
 
 settings = get_settings()
@@ -43,33 +36,10 @@ def _effective_max_file_size() -> int:
 
 def validate_file_content(file_extension: str, file_content: bytes) -> None:
     """Check that the uploaded bytes match the selected file format."""
-    if file_extension == ".pdf":
-        if not file_content.startswith(b"%PDF-"):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The uploaded file does not appear to be a valid PDF.",
-            )
-        return
-
-    if not is_zipfile(BytesIO(file_content)):
+    if file_extension != ".pdf" or not file_content.startswith(b"%PDF-"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The uploaded file does not appear to be a valid DOCX file.",
-        )
-
-    try:
-        with ZipFile(BytesIO(file_content)) as docx_archive:
-            archived_files = set(docx_archive.namelist())
-    except BadZipFile as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The uploaded DOCX file is corrupted.",
-        ) from exc
-
-    if not REQUIRED_DOCX_FILES.issubset(archived_files):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The uploaded ZIP does not contain a valid Word document.",
+            detail="The uploaded file does not appear to be a valid PDF.",
         )
 
 
@@ -152,7 +122,7 @@ async def process_document_upload(
         if file_extension not in ALLOWED_FILE_TYPES:
             raise HTTPException(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail="Only PDF and DOCX files are supported.",
+                detail="Only PDF files are supported.",
             )
 
         expected_content_type = ALLOWED_FILE_TYPES[file_extension]

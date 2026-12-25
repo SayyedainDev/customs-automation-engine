@@ -149,21 +149,27 @@ def test_extract_rejects_a_docx_upload(
     isolated_database: Engine,
 ) -> None:
     configure_upload_directory(tmp_path, monkeypatch)
-    upload = client.post(
-        "/documents/upload",
-        files={
-            "file": (
-                "packing-list.docx",
-                make_docx_content(),
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    # Seed a legacy .docx database row directly (upload now rejects .docx with 415)
+    # to confirm extraction still enforces PDF-only defence in depth.
+    legacy_docx_id = uuid4()
+    stored_filename = f"{legacy_docx_id}.docx"
+    (tmp_path / stored_filename).write_bytes(make_docx_content())
+    with Session(isolated_database) as seed_session:
+        seed_session.add(
+            DocumentUploadRecord(
+                id=legacy_docx_id,
+                original_filename="packing-list.docx",
+                stored_filename=stored_filename,
+                file_extension=".docx",
+                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                size_bytes=len(make_docx_content()),
+                status="uploaded",
             )
-        },
-    )
+        )
+        seed_session.commit()
 
-    response = client.post(
-        f"/documents/uploads/{upload.json()['document_id']}/extract"
-    )
-    metadata = client.get(f"/documents/uploads/{upload.json()['document_id']}")
+    response = client.post(f"/documents/uploads/{legacy_docx_id}/extract")
+    metadata = client.get(f"/documents/uploads/{legacy_docx_id}")
 
     assert response.status_code == 415
     assert "PDF files only" in response.json()["detail"]
@@ -171,7 +177,7 @@ def test_extract_rejects_a_docx_upload(
     with Session(isolated_database) as inspection_session:
         stored_document = inspection_session.get(
             DocumentUploadRecord,
-            UUID(upload.json()["document_id"]),
+            legacy_docx_id,
         )
         assert stored_document is not None
         assert stored_document.extraction_error is not None
