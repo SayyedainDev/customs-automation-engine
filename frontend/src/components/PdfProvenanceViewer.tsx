@@ -183,9 +183,17 @@ export function PdfProvenanceViewer({
       </p>
 
       {error ? (
-        <p className="pdf-viewer__error" role="alert">
-          Preview unavailable: {error}
-        </p>
+        /could not be found|not found|404/i.test(error) ? (
+          <p className="pdf-viewer__error" role="alert">
+            The stored PDF is no longer on this server (demo files reset after a
+            server restart). Load a fresh sample shipment or upload the PDF again
+            to inspect page highlights.
+          </p>
+        ) : (
+          <p className="pdf-viewer__error" role="alert">
+            Preview unavailable: {error}
+          </p>
+        )
       ) : null}
 
       {preview ? (
