@@ -42,7 +42,10 @@ def customs_audit_health_check() -> dict[str, Any]:
 
     settings = get_settings()
     try:
-        get_app_customs_audit_service()
+        service = get_app_customs_audit_service()
+        ping = getattr(service, "ping_checkpointer", None)
+        if callable(ping):
+            ping()
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

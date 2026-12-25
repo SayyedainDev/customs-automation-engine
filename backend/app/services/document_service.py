@@ -22,8 +22,15 @@ from app.services.extraction.pdf_extractor import extract_text_from_pdf
 
 
 settings = get_settings()
-UPLOAD_DIRECTORY = settings.upload_dir
+_INITIAL_UPLOAD_DIRECTORY = settings.upload_dir
+UPLOAD_DIRECTORY = _INITIAL_UPLOAD_DIRECTORY
 MAX_STORED_ERROR_LENGTH = 2_000
+
+
+def effective_upload_directory() -> Path:
+    if UPLOAD_DIRECTORY != _INITIAL_UPLOAD_DIRECTORY:
+        return Path(UPLOAD_DIRECTORY)
+    return get_settings().upload_dir
 
 
 def get_uploaded_document_by_id(
@@ -70,7 +77,7 @@ def resolve_stored_document_path(
     """Resolve a stored filename strictly inside UPLOAD_DIRECTORY."""
     if not stored_filename:
         raise StoredDocumentNotFoundError("The stored PDF could not be found.")
-    upload_root = Path(UPLOAD_DIRECTORY).resolve()
+    upload_root = effective_upload_directory().resolve()
     stored_path = (upload_root / stored_filename).resolve()
     if not stored_path.is_relative_to(upload_root) or (
         require_exists and not stored_path.is_file()

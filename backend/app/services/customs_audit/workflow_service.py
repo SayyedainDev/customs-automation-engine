@@ -50,6 +50,15 @@ class CustomsAuditService:
     def __init__(self, graph: Any):
         self._graph = graph
 
+    def ping_checkpointer(self) -> None:
+        """Perform a lightweight read through the configured checkpointer."""
+        checkpointer = getattr(self._graph, "checkpointer", None)
+        if checkpointer is None:
+            raise RuntimeError("checkpointer is not configured")
+        get_tuple = getattr(checkpointer, "get_tuple", None)
+        if callable(get_tuple):
+            get_tuple({"configurable": {"thread_id": "__health_ping__"}})
+
     # ---- graph execution helpers -------------------------------------- #
     def _config(self, thread_id: str) -> dict[str, Any]:
         return {"configurable": {"thread_id": thread_id}}

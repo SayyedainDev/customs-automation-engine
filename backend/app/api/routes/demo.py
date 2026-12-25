@@ -177,7 +177,7 @@ def _ingest_sample_pdf(
             detail=f"Sample fixture file is unavailable: {source_path.name}",
         )
     content = source_path.read_bytes()
-    upload_dir = Path(document_service.UPLOAD_DIRECTORY)
+    upload_dir = document_service.effective_upload_directory()
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     doc_id = uuid4()

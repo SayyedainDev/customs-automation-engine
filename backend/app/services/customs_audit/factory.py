@@ -29,6 +29,6 @@ def get_app_customs_audit_service() -> CustomsAuditService:
     from app.core.database import get_engine
 
     def session_factory() -> Session:
-        return Session(get_engine())
+        return Session(get_engine(), autoflush=False, expire_on_commit=False)
 
     return build_service(session_factory)
