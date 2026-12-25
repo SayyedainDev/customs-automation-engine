@@ -43,6 +43,40 @@ def api_health_check() -> dict[str, str]:
     }
 
 
+@api_router.get("/ready")
+def api_readiness_check(
+    db: Session = Depends(get_db_session),
+) -> dict[str, str]:
+    """Readiness probe verifying both PostgreSQL and the LangGraph checkpointer."""
+    from app.services.customs_audit.factory import get_app_customs_audit_service
+
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The database is unavailable.",
+        ) from exc
+
+    try:
+        service = get_app_customs_audit_service()
+        ping = getattr(service, "ping_checkpointer", None)
+        if callable(ping):
+            ping()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The customs-audit workflow/checkpointer is unavailable.",
+        ) from exc
+
+    return {
+        "status": "ready",
+        "database": "connected",
+        "checkpointer": "ready",
+        "commit": _deployed_commit(),
+    }
+
+
 @router.get("/extraction-cache")
 def extraction_cache_health_check() -> dict[str, Any]:
     """Expose only version metadata so runners can reject a stale server."""

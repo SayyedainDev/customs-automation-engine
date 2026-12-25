@@ -1,9 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +12,18 @@ _BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 class Settings(BaseSettings):
     app_name: str = "Enterprise Customs Automation Engine"
+    env: Literal["dev", "test", "prod"] = Field(
+        default="dev",
+        validation_alias="ENV",
+    )
+    log_level: str = Field(
+        default="INFO",
+        validation_alias="LOG_LEVEL",
+    )
+    log_format: Literal["json", "text"] = Field(
+        default="json",
+        validation_alias="LOG_FORMAT",
+    )
     # The Docker image enables this after building the Vite application. It is
     # off by default so backend-only development and tests keep the JSON root.
     serve_frontend: bool = False
@@ -290,6 +302,16 @@ class Settings(BaseSettings):
         env_prefix="CUSTOMS_",
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def _validate_production_settings(self) -> Self:
+        if self.env == "prod":
+            raw_url = (self.database_url or "").strip()
+            if not raw_url or raw_url.lower().startswith("sqlite"):
+                raise ValueError(
+                    "CUSTOMS_DATABASE_URL must be a PostgreSQL URL when ENV=prod."
+                )
+        return self
 
     @property
     def max_upload_size_bytes(self) -> int:

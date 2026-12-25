@@ -19,13 +19,15 @@ from app.api.routes import shipment_search
 from app.api.routes import structured_extraction
 from app.api.routes import assistant
 from app.core.config import get_settings
+from app.core.logging_config import configure_logging, request_id_var
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import InterfaceError, OperationalError
 
-logger = logging.getLogger(__name__)
 settings = get_settings()
+configure_logging(level=settings.log_level, log_format=settings.log_format)
+logger = logging.getLogger(__name__)
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 app = FastAPI(
@@ -68,12 +70,25 @@ async def add_observability_headers(request: Request, call_next):
         else str(uuid4())
     )
     request.state.request_id = request_id
+    token = request_id_var.set(request_id)
     started = time.perf_counter()
-    response = await call_next(request)
-    elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
-    response.headers["X-Request-ID"] = request_id
-    response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
-    return response
+    try:
+        response = await call_next(request)
+        elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+        response.headers["X-Request-ID"] = request_id
+        response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
+        logger.info(
+            "http_request",
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": elapsed_ms,
+            },
+        )
+        return response
+    finally:
+        request_id_var.reset(token)
 
 app.include_router(health.router)
 app.include_router(health.api_router)
