@@ -22,6 +22,36 @@ def test_health_check() -> None:
     assert response.json() == {"status": "ok", "message": "API is running"}
 
 
+def test_api_health_reports_render_git_commit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "abc123def456")
+    monkeypatch.delenv("GIT_COMMIT", raising=False)
+
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "message": "API is running",
+        "commit": "abc123def456",
+    }
+
+
+def test_api_health_falls_back_to_git_commit_and_unknown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    monkeypatch.setenv("GIT_COMMIT", "local-sha-001")
+
+    response_fallback = client.get("/api/health")
+    assert response_fallback.status_code == 200
+    assert response_fallback.json()["commit"] == "local-sha-001"
+
+    monkeypatch.delenv("GIT_COMMIT", raising=False)
+    response_unknown = client.get("/api/health")
+    assert response_unknown.status_code == 200
+    assert response_unknown.json()["commit"] == "unknown"
+
+
 def test_database_health_check() -> None:
     response = client.get("/health/database")
 

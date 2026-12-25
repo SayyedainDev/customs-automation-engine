@@ -1,4 +1,5 @@
 import hashlib
+import os
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -17,10 +18,29 @@ router = APIRouter(
     tags=["Health Check"],
 )
 
+api_router = APIRouter(
+    prefix="/api",
+    tags=["Health Check"],
+)
+
+
+def _deployed_commit() -> str:
+    raw = (os.getenv("RENDER_GIT_COMMIT") or os.getenv("GIT_COMMIT") or "").strip()
+    return raw or "unknown"
+
 
 @router.get("")
 def health_check() -> dict[str, str]:
     return {"status": "ok", "message": "API is running"}
+
+
+@api_router.get("/health")
+def api_health_check() -> dict[str, str]:
+    return {
+        "status": "ok",
+        "message": "API is running",
+        "commit": _deployed_commit(),
+    }
 
 
 @router.get("/extraction-cache")
