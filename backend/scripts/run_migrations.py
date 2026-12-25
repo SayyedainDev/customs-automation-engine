@@ -15,6 +15,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import logging
 from pathlib import Path
 import sys
 
@@ -80,8 +81,10 @@ def run_migrations(
                         {"lock_id": _MIGRATION_ADVISORY_LOCK_ID},
                     )
                     lock_conn.commit()
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as exc:  # noqa: BLE001
+                    logging.getLogger(__name__).warning(
+                        "Failed to release migration advisory lock: %s", exc
+                    )
 
 
 def main() -> int:

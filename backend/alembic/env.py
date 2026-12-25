@@ -5,7 +5,6 @@ from __future__ import annotations
 from logging.config import fileConfig
 from pathlib import Path
 import sys
-from typing import Any
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -41,11 +40,11 @@ _EXCLUDED_INDEXES = frozenset({("regulatory_chunks", "ix_regulatory_chunks_searc
 
 
 def include_object(
-    obj: Any,
+    obj: object,
     name: str | None,
     type_: str,
     reflected: bool,
-    compare_to: Any,
+    compare_to: object,
 ) -> bool:
     del reflected, compare_to
     if type_ == "table" and name in _EXCLUDED_TABLES:
