@@ -453,9 +453,9 @@ def answer_shipment_question(db: Session, shipment_id: UUID, question: str, conv
 
             if failed_checks:
                 answer += "\n\nThe following checks require attention:\n"
-                for c in failed_checks:
-                    label = c.get("check_name") or c.get("check_id") or "Check"
-                    msg = c.get("message") or c.get("status") or ""
+                for check in failed_checks:
+                    label = check.get("check_name") or check.get("check_id") or "Check"
+                    msg = check.get("message") or check.get("status") or ""
                     answer += f"- {label}: {msg}\n"
             elif "missing" not in q:
                 problem_lines = _flatten_report_problems(user_report)

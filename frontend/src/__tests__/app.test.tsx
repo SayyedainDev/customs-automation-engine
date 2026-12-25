@@ -188,3 +188,53 @@ describe("ComplianceReviewResult readiness, duty, and telemetry panels", () => {
     expect(screen.getByText(/~900/i)).toBeInTheDocument();
   });
 });
+
+describe("NewReviewPage deep-linked workflow view", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("hides the empty upload form when loading an existing workflow via ?workflowId", async () => {
+    vi.spyOn(api, "getWorkflow").mockResolvedValue({
+      workflow_id: "wf-123",
+      thread_id: "thread-123",
+      status: "completed",
+      current_node: "completed",
+      deterministic_status: "passed",
+      requires_human_review: false,
+      rule_data_version: "textile-2026.1",
+      vector_index_version: "idx-1",
+      final_report: {
+        user_report: {
+          overall_result: "PASSED",
+          overall_reason: "All required checks passed.",
+        },
+      },
+      errors: null,
+      created_at: "2026-12-01T00:00:00Z",
+      completed_at: "2026-12-01T00:01:00Z",
+      invoice_document_id: "inv-123",
+      packing_list_document_id: "pack-123",
+    });
+    vi.spyOn(api, "getReview").mockRejectedValue(new Error("404 not found"));
+    vi.spyOn(api, "getEvents").mockResolvedValue({ workflow_id: "wf-123", events: [] });
+
+    render(
+      <MemoryRouter
+        initialEntries={["/review?workflowId=wf-123"]}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <SessionProvider>
+          <NewReviewPage />
+        </SessionProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(api.getWorkflow).toHaveBeenCalledWith("wf-123");
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(/Documents needed to start/i)).not.toBeInTheDocument();
+    });
+  });
+});
