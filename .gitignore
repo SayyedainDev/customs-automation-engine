@@ -90,3 +90,6 @@ regulatory_data/raw/**/*.pdf
 
 # Personal study notes and phase reports (local only)
 notes/
+
+# Local pg_dump database backups (never commit)
+backups/

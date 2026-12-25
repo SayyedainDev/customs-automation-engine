@@ -38,9 +38,12 @@ COPY backend/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 
 COPY backend/app ./app
+COPY backend/alembic.ini ./alembic.ini
+COPY backend/alembic ./alembic
 COPY backend/migrations ./migrations
 COPY backend/scripts/__init__.py ./scripts/__init__.py
 COPY backend/scripts/apply_migrations.py ./scripts/apply_migrations.py
+COPY backend/scripts/run_migrations.py ./scripts/run_migrations.py
 COPY backend/scripts/bootstrap_runtime_data.py ./scripts/bootstrap_runtime_data.py
 COPY backend/scripts/ingest_regulatory_documents.py \
     ./scripts/ingest_regulatory_documents.py
@@ -101,4 +104,4 @@ USER customs
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python -m app.core.init_db && python -m scripts.apply_migrations && python -m scripts.bootstrap_runtime_data && exec python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "python -m scripts.run_migrations && python -m scripts.bootstrap_runtime_data && exec python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
