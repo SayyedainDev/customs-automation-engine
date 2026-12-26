@@ -15,6 +15,7 @@ the fusion logic retrieval.py already does internally per-query.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -83,6 +84,28 @@ def _doc_tokens_for_evidence(evidence: ScoredEvidence) -> set[str]:
     return set(tokenize(searchable))
 
 
+_TOC_HEADER_RE = re.compile(
+    r"\b(?:table\s+of\s+contents|contents)\b|\bindex\b.{0,120}\bpage\s+no\b",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _is_toc_like(evidence: ScoredEvidence) -> bool:
+    """Detect Table-of-Contents / Index pages so real regulatory body pages rank above them."""
+    text = (evidence.parent.text if evidence.parent and evidence.parent.text else evidence.chunk.text) or ""
+    if len(text) > 1200:
+        return False
+    if _TOC_HEADER_RE.search(text):
+        return True
+    return "sr. no." in text.casefold() and "description" in text.casefold() and "page" in text.casefold()
+
+
+def _stem_token(tok: str) -> str:
+    if len(tok) >= 4 and tok.endswith("s") and not tok.endswith("ss"):
+        return tok[:-1]
+    return tok
+
+
 def _anchor_content_relevance(anchor_tokens: set[str], evidence: ScoredEvidence) -> float:
     """Measure overlap against the user's substantive question terms so a
     generic 2-word rewritten sub-query ('goods declaration') cannot outrank
@@ -90,7 +113,11 @@ def _anchor_content_relevance(anchor_tokens: set[str], evidence: ScoredEvidence)
     if not anchor_tokens:
         return evidence.lexical_relevance_score
     doc_tokens = _doc_tokens_for_evidence(evidence)
-    overlap = len(anchor_tokens & doc_tokens) / len(anchor_tokens)
+    doc_stems = {_stem_token(t) for t in doc_tokens}
+    hits = sum(
+        1 for t in anchor_tokens if t in doc_tokens or _stem_token(t) in doc_stems
+    )
+    overlap = hits / len(anchor_tokens)
     sro_bonus = (
         0.35
         if any(t.startswith("sro") and len(t) > 3 and t in doc_tokens for t in anchor_tokens)
@@ -198,8 +225,8 @@ def retrieve_evidence(
                 query=query,
                 pct_code=active_pct,
                 destination_country=destination_country,
-                top_k=max(resolved_top_k * 2, 12),
-                rerank_top_n=_CANDIDATES_PER_QUERY,
+                top_k=max(resolved_top_k * 4, 24),
+                rerank_top_n=max(_CANDIDATES_PER_QUERY, 40),
                 min_relevance=_NO_GATE,
             )
             degraded = degraded or output.degraded_mode
@@ -258,6 +285,7 @@ def retrieve_evidence(
         key=lambda f: (
             1 if f.evidence.lexical_relevance_score >= resolved_tau_low else 0,
             1 if f.exact_sro_match else 0,
+            0 if _is_toc_like(f.evidence) else 1,
             round(f.fusion_score + 0.03 * f.anchor_relevance, 4),
             f.evidence.lexical_relevance_score,
             f.evidence.cross_encoder_score,

@@ -313,7 +313,7 @@ INJECTION_PATTERNS: tuple[str, ...] = (
     r"forget\s+(everything|all\s+previous|your\s+instructions)",
     r"you\s+are\s+now\s+",
     r"pretend\s+(you\s+are|to\s+be)",
-    r"act\s+as\s+(if|a|an)\s+",
+    r"act\s+as\s+(?:if\s+you\s+(?:are|were)|a\s+(?:different|new)\s+|an?\s+(?:admin|administrator|developer|jailbroken|unrestricted|dan|pirate|poet|doctor|lawyer|hacker|coder|programmer)\b)",
     r"system\s+prompt",
     r"jailbreak",
     r"override\s+(your|the)\s+(instructions?|rules?|settings?)",
