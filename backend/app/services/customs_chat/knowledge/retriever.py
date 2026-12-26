@@ -43,15 +43,15 @@ _VARIANT_RRF_K = 20
 _QUESTION_STOPWORDS = frozenset(
     {
         "a", "about", "an", "and", "any", "are", "as", "at", "be", "been",
-        "both", "by", "can", "compare", "could", "did", "do", "does", "for",
-        "from", "get", "give", "happen", "happens", "has", "have", "how",
-        "i", "if", "in", "into", "is", "it", "its", "many", "may", "me",
-        "might", "much", "must", "my", "no", "not", "of", "on", "only", "or",
-        "our", "should", "so", "some", "such", "tell", "than", "that", "the",
-        "their", "them", "then", "there", "these", "they", "this", "those",
-        "to", "under", "us", "versus", "vs", "was", "we", "were", "what",
-        "when", "where", "which", "who", "whom", "why", "will", "with",
-        "within", "without", "would", "you", "your",
+        "both", "bring", "by", "can", "compare", "could", "did", "do", "does",
+        "for", "from", "get", "give", "happen", "happens", "has", "have",
+        "how", "i", "if", "in", "into", "is", "it", "its", "live", "many",
+        "may", "me", "might", "much", "must", "my", "need", "no", "not", "of",
+        "on", "only", "or", "our", "should", "so", "some", "such", "tell",
+        "than", "that", "the", "their", "them", "then", "there", "these",
+        "they", "this", "those", "to", "under", "us", "versus", "vs", "want",
+        "was", "we", "were", "what", "when", "where", "which", "who", "whom",
+        "why", "will", "with", "within", "without", "would", "you", "your",
     }
 )
 
@@ -209,7 +209,9 @@ def retrieve_evidence(
                 anchor_rel = _anchor_content_relevance(anchor_content_tokens, item)
                 effective_rel = max(
                     anchor_rel,
-                    item.lexical_relevance_score if is_anchor else min(item.lexical_relevance_score, anchor_rel + 0.15),
+                    item.lexical_relevance_score
+                    if is_anchor
+                    else min(item.lexical_relevance_score, anchor_rel + 0.30),
                 )
                 if active_pct is not None and item.chunk.pct_codes and active_pct in item.chunk.pct_codes:
                     if anchor_rel >= resolved_tau_low:

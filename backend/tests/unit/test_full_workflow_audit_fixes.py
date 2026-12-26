@@ -439,3 +439,22 @@ def test_comparison_question_triggers_query_rewriter() -> None:
         is False
     )
     assert looks_already_standalone("What is a bill of lading?") is True
+
+
+def test_700_days_and_2_years_grounding_and_comparison_stopwords() -> None:
+    from app.services.customs_chat.guards.claims import ungrounded_numbers
+    from app.services.regulatory.lexical_index import _to_tsquery_input
+
+    assert (
+        ungrounded_numbers(
+            "Stay abroad 700 days (2 years).",
+            "A minimum of 700 days stay out-side Pakistan.",
+        )
+        == []
+    )
+    cleaned = _to_tsquery_input(
+        "Compare minimum days I must live abroad to bring a car"
+    )
+    tokens = set(cleaned.lower().split())
+    assert tokens.isdisjoint({"compare", "must", "live", "bring"})
+    assert {"minimum", "days", "abroad", "car"}.issubset(tokens)

@@ -250,6 +250,8 @@ def _expand_statutory_equivalents(evidence_lower: str) -> str:
         combined += " 1 year"
     if re.search(r"\b2\s*years\b", combined) and "700" in combined:
         combined += " 700 days"
+    if re.search(r"\b700\s*days\b", combined):
+        combined += " 2 years"
     return combined
 
 

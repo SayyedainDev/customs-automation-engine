@@ -40,14 +40,15 @@ _TSQUERY_STRIP = re.compile(r"[^\w\s]")
 _TSQUERY_STOPWORDS = frozenset(
     {
         "a", "about", "an", "and", "any", "are", "as", "at", "be", "been",
-        "by", "can", "could", "did", "do", "does", "for", "from", "give",
-        "has", "have", "how", "i", "if", "in", "into", "is", "it", "its",
-        "many", "may", "me", "might", "much", "must", "my", "not", "of",
-        "on", "or", "our", "should", "so", "some", "tell", "than", "that",
-        "the", "their", "them", "then", "there", "these", "they", "this",
-        "those", "to", "under", "us", "was", "we", "were", "what", "when",
-        "where", "which", "who", "whom", "whose", "why", "will", "with",
-        "within", "without", "would", "you", "your",
+        "bring", "by", "can", "compare", "could", "did", "do", "does", "for",
+        "from", "give", "has", "have", "how", "i", "if", "in", "into", "is",
+        "it", "its", "live", "many", "may", "me", "might", "much", "must",
+        "my", "need", "not", "of", "on", "or", "our", "should", "so", "some",
+        "tell", "than", "that", "the", "their", "them", "then", "there",
+        "these", "they", "this", "those", "to", "under", "us", "versus", "vs",
+        "want", "was", "we", "were", "what", "when", "where", "which", "who",
+        "whom", "whose", "why", "will", "with", "within", "without", "would",
+        "you", "your",
     }
 )
 
